@@ -1,0 +1,72 @@
+@import "nativewind";
+
+@theme {
+  /* --- Capas de profundidad SISGESST --- */
+  --color-xbox-abisal: #050B07;
+  --color-xbox-abisal-2: #0A150D;
+  --color-xbox-pod: #0F1E14;
+  --color-xbox-pod-elevado: #16241C;
+  --color-xbox-panel: #0C1811;
+  --color-xbox-borde: #1E3A2A;
+  --color-xbox-borde-fuerte: #2F5C40;
+
+  /* --- Texto --- */
+  --color-texto: #F2FFF7;
+  --color-tenue: #CCE8DC;
+  --color-apagado: #88B59A;
+
+  /* --- Estados semánticos GTC-45 / Res. 0312 --- */
+  --color-riesgo-seguro: #22C55E;
+  --color-riesgo-acento: #2DD4BF;
+  --color-riesgo-medio: #F59E0B;
+  --color-riesgo-critico: #EF4444;
+  --color-riesgo-info: #38BDF8;
+  --color-riesgo-naranja: #F97316;
+
+  /* --- Tipografía --- */
+  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --font-mono: "SFMono-Regular", "JetBrains Mono", Menlo, Consolas, monospace;
+
+  /* --- Radios --- */
+  --radius-pod: 4px;
+  --radius-control: 8px;
+
+  /* --- Sombras neón --- */
+  --shadow-neon: 0 0 30px rgba(34, 197, 94, 0.45);
+  --shadow-neon-cian: 0 0 28px rgba(45, 212, 191, 0.45);
+}
+
+:root {
+  color-scheme: dark;
+}
+
+html, body, #root {
+  min-height: 100%;
+  background-color: var(--color-xbox-abisal);
+  color: var(--color-texto);
+}
+
+body {
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  background-image:
+    radial-gradient(ellipse 70% 45% at 10% -10%, rgba(68, 138, 108, 0.16), transparent 62%),
+    radial-gradient(ellipse 55% 40% at 96% 4%, rgba(80, 162, 145, 0.12), transparent 58%),
+    radial-gradient(ellipse 45% 34% at 85% 105%, rgba(72, 124, 98, 0.08), transparent 64%),
+    linear-gradient(180deg, #050B07 0%, #071009 58%, #040805 100%);
+}
+
+/* Utilidades tipográficas */
+.tabular { font-variant-numeric: tabular-nums; }
+.etiqueta-hud {
+  font-family: var(--font-mono);
+  font-size: 0.625rem;
+  line-height: 1.2;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--color-apagado);
+}
+
+/* Scrollbar */
+* { scrollbar-width: thin; scrollbar-color: var(--color-xbox-borde-fuerte) transparent; }

@@ -39,3 +39,12 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+# Seguridad y configuración local
+.env*
+opencode.json
+*.jks
+*.p8
+*.p12
+*.key
+*.mobileprovision
