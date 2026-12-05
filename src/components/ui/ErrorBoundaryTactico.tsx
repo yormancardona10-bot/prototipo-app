@@ -1,115 +1,79 @@
-// ErrorBoundary táctico con estética Xbox Matrix: evita cierres inesperados en Android
-// y permite reintentar la pantalla (especialmente vistas 3D y animaciones).
+// Error boundary táctico para aislar errores de renderizado en SISGESST.
 
-import React, { Component, type ErrorInfo, type ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { AlertTriangle, RotateCcw } from 'lucide-react-native';
+import React from 'react';
+import { AlertTriangle, RotateCcw } from 'lucide-react';
 
-interface PantallaProps {
-  error: Error;
-  onReintentar: () => void;
+interface State {
+  hasError: boolean;
+  message: string;
 }
 
-export function PantallaErrorTactica({ error, onReintentar }: PantallaProps) {
-  return (
-    <View style={styles.root}>
-      <View style={styles.icono}>
-        <AlertTriangle size={34} color="#F59E0B" />
-      </View>
-      <Text style={styles.tag}>FALLA CONTROLADA · MODO SEGURO</Text>
-      <Text style={styles.titulo}>Se aisló un error en esta pantalla</Text>
-      <Text style={styles.detalle} numberOfLines={4}>
-        {error.message || 'Error desconocido'}
-      </Text>
-      <Text style={styles.nota}>Tus datos están a salvo: todo se guarda localmente en el dispositivo.</Text>
-      <Pressable
-        onPress={onReintentar}
-        style={({ pressed }) => [styles.boton, pressed && { opacity: 0.85 }]}
-        accessibilityRole="button"
-        accessibilityLabel="Reintentar"
-      >
-        <RotateCcw size={16} color="#050B07" />
-        <Text style={styles.botonTxt}>Reintentar</Text>
-      </Pressable>
-    </View>
-  );
-}
-
-/** Firma requerida por expo-router para exportar ErrorBoundary en layouts/rutas. */
-export function ErrorBoundaryRuta({ error, retry }: { error: Error; retry: () => Promise<void> }) {
-  return <PantallaErrorTactica error={error} onReintentar={() => void retry()} />;
-}
-
-interface Props {
-  children: ReactNode;
-}
-
-interface Estado {
-  error: Error | null;
-}
-
-export class ErrorBoundaryTactico extends Component<Props, Estado> {
-  state: Estado = { error: null };
-
-  static getDerivedStateFromError(error: Error): Estado {
-    return { error };
+export class ErrorBoundaryTactico extends React.Component<
+  { children: React.ReactNode },
+  State
+> {
+  constructor(props: { children: React.ReactNode }) {
+    super(props);
+    this.state = { hasError: false, message: '' };
   }
 
-  componentDidCatch(error: Error, info: ErrorInfo): void {
-    // Sin red: solo se registra en consola local para depuración.
-    console.warn('[SISGESST] Error aislado:', error.message, info.componentStack);
+  static getDerivedStateFromError(error: Error): State {
+    return { hasError: true, message: error?.message || 'Error inesperado en la vista.' };
   }
 
-  private reintentar = (): void => {
-    this.setState({ error: null });
-  };
-
-  render(): ReactNode {
-    if (this.state.error) {
-      return <PantallaErrorTactica error={this.state.error} onReintentar={this.reintentar} />;
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="flex min-h-screen items-center justify-center bg-[#050B07] p-6 text-[#F2FFF7]">
+          <div className="w-full max-w-md rounded-2xl border border-[#EF4444]/50 bg-[#09160F] p-6 text-center">
+            <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-xl border border-[#EF4444]/40 bg-[#EF4444]/15">
+              <AlertTriangle size={24} color="#EF4444" />
+            </div>
+            <h2 className="text-lg font-extrabold text-[#F2FFF7]">Falla aislada en módulo SST</h2>
+            <p className="mt-2 text-xs text-[#9EC5B0]">{this.state.message}</p>
+            <button
+              type="button"
+              onClick={() => this.setState({ hasError: false, message: '' })}
+              className="mt-4 inline-flex cursor-pointer items-center gap-2 rounded-xl bg-[#A3E635] px-4 py-2.5 text-xs font-black text-[#050B07]"
+            >
+              <RotateCcw size={14} />
+              Reintentar
+            </button>
+          </div>
+        </div>
+      );
     }
     return this.props.children;
   }
 }
 
-const styles = StyleSheet.create({
-  root: {
-    flex: 1,
-    backgroundColor: '#040A06',
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: 24,
-    gap: 10,
-  },
-  icono: {
-    width: 74,
-    height: 74,
-    borderRadius: 37,
-    borderWidth: 1.5,
-    borderColor: '#F59E0B',
-    backgroundColor: 'rgba(245, 158, 11, 0.12)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  tag: { color: '#2DD4BF', fontSize: 10, fontWeight: '900', letterSpacing: 1 },
-  titulo: { color: '#F2FFF7', fontSize: 20, fontWeight: '800', textAlign: 'center' },
-  detalle: {
-    color: '#FCA5A5',
-    fontSize: 12,
-    textAlign: 'center',
-    fontFamily: 'monospace',
-    maxWidth: 320,
-  },
-  nota: { color: '#88B59A', fontSize: 11.5, textAlign: 'center', maxWidth: 300 },
-  boton: {
-    marginTop: 8,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    backgroundColor: '#A3E635',
-    paddingHorizontal: 22,
-    paddingVertical: 13,
-    borderRadius: 12,
-  },
-  botonTxt: { color: '#050B07', fontSize: 14, fontWeight: '900' },
-});
+export function ErrorBoundaryRuta({
+  error,
+  retry,
+}: {
+  error: Error;
+  retry: () => Promise<void> | void;
+}) {
+  return (
+    <div className="flex min-h-screen items-center justify-center bg-[#050B07] p-6 text-[#F2FFF7]">
+      <div className="w-full max-w-md rounded-2xl border border-[#EF4444]/50 bg-[#09160F] p-6 text-center">
+        <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-xl border border-[#EF4444]/40 bg-[#EF4444]/15">
+          <AlertTriangle size={24} color="#EF4444" />
+        </div>
+        <h2 className="text-lg font-extrabold text-[#F2FFF7]">Falla aislada en ruta SST</h2>
+        <p className="mt-2 text-xs text-[#9EC5B0]">
+          {error?.message || 'Error inesperado en la vista.'}
+        </p>
+        <button
+          type="button"
+          onClick={() => void retry()}
+          className="mt-4 inline-flex cursor-pointer items-center gap-2 rounded-xl bg-[#A3E635] px-4 py-2.5 text-xs font-black text-[#050B07]"
+        >
+          <RotateCcw size={14} />
+          Reintentar
+        </button>
+      </div>
+    </div>
+  );
+}
+

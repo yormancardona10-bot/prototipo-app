@@ -1,16 +1,16 @@
-// Store global de SISGESST Mobile con Zustand.
-// Persistencia offline-first con cola de sincronización de campo, Res. 0312 y GTC-45.
+// Store global de SISGESST con Zustand y persistencia localStorage.
 
 import { useMemo } from 'react';
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { ESTADO_INICIAL } from '@/data/mockSisgesst';
 import { ROLES } from '@/constants/normativa';
 import {
+  almacenamientoWeb,
   reducirEstado,
   guardarHallazgos,
   guardarPuntuacionJuego,
+  limpiarTodo,
 } from '@/storage/sstStorage';
 import { calcularPuntajePhva, clasificarSemaforo } from '@/utils/calculos';
 import type { EstadoSisgesst, Accion, HallazgoCampo, PuntuacionJuego } from '@/types/sst';
@@ -44,20 +44,17 @@ export interface SstStore {
   diagnostico: { modo: 'ok' | 'memoria'; mensaje: string | null };
   _hydrated: boolean;
 
-  // Acciones base
   despachar: (accion: Accion) => void;
   sincronizar: () => Promise<void>;
   restaurarDemo: () => Promise<void>;
   setHydrated: (v: boolean) => void;
 
-  // Cola de hallazgos en campo (Offline-First)
   agregarHallazgo: (hallazgo: HallazgoCampo) => Promise<void>;
   resolverHallazgo: (id: string) => Promise<void>;
   eliminarHallazgo: (id: string) => Promise<void>;
   marcarColaExportada: () => Promise<void>;
   generarPaqueteSync: () => PaqueteSincronizacionWeb;
 
-  // Juego
   agregarPuntosJuego: (puntos: number, nodoId: string, detalle: string) => Promise<void>;
 }
 
@@ -69,7 +66,7 @@ export const useSstStore = create<SstStore>()(
       puntuacionJuego: { total: 0, porNodo: {}, historial: [] },
       ultimaExportacionSync: null,
       diagnostico: { modo: 'ok', mensaje: null },
-      _hydrated: false,
+      _hydrated: true,
 
       despachar: (accion: Accion) => {
         const anterior = get().estado;
@@ -83,14 +80,8 @@ export const useSstStore = create<SstStore>()(
       },
 
       restaurarDemo: async () => {
-        await Promise.all(
-          [
-            'sisgesst:estado:v1',
-            'sisgesst:hallazgos:v1',
-            'sisgesst:juego:v1',
-            'sisgesst:rol:v1',
-          ].map((k) => AsyncStorage.removeItem(k))
-        );
+        await limpiarTodo();
+        almacenamientoWeb.removeItem('sisgesst-storage');
         set({
           estado: ESTADO_INICIAL,
           hallazgos: [],
@@ -200,34 +191,17 @@ export const useSstStore = create<SstStore>()(
     }),
     {
       name: 'sisgesst-storage',
-      storage: createJSONStorage(() => AsyncStorage),
+      storage: createJSONStorage(() => almacenamientoWeb),
       partialize: (state) => ({
         estado: state.estado,
         hallazgos: state.hallazgos,
         puntuacionJuego: state.puntuacionJuego,
         ultimaExportacionSync: state.ultimaExportacionSync,
       }),
-      onRehydrateStorage: () => (state) => {
-        if (state) {
-          Promise.all([
-            import('@/storage/sstStorage')
-              .then(({ cargarHallazgos }) => cargarHallazgos())
-              .then((h) => {
-                if (h.length > 0) useSstStore.setState({ hallazgos: h });
-              }),
-            import('@/storage/sstStorage')
-              .then(({ cargarPuntuacionJuego }) => cargarPuntuacionJuego())
-              .then((p) => {
-                if (p.total > 0) useSstStore.setState({ puntuacionJuego: p });
-              }),
-          ]);
-        }
-      },
     }
   )
 );
 
-/** Permisos derivados por rol. Constantes fuera del selector para evitar objetos nuevos. */
 const PERMISOS_POR_ROL = {
   coordinador: {
     editarRequisitos: true,
@@ -252,26 +226,22 @@ const PERMISOS_POR_ROL = {
   },
 } as const;
 
-/** Hook tipado para acceder al estado de la empresa activa. */
 export function useEmpresaActiva() {
   const empresaActivaId = useSstStore((s) => s.estado.empresaActivaId);
   const empresas = useSstStore((s) => s.estado.empresas);
   return empresas.find((e) => e.id === empresaActivaId);
 }
 
-/** Hook tipado para permisos según rol. */
 export function usePermisos() {
   const rol = useSstStore((s) => s.estado.rol);
   return PERMISOS_POR_ROL[rol];
 }
 
-/** Hook tipado para info del rol. */
 export function useRolInfo() {
   const rol = useSstStore((s) => s.estado.rol);
   return ROLES.find((r) => r.id === rol);
 }
 
-/** Hook reactivo de cumplimiento Resolución 0312 desglosado por ciclo PHVA. */
 export function useCumplimientoPhva() {
   const evaluaciones = useSstStore((s) => s.estado.evaluaciones);
   const estandares = useSstStore((s) => s.estado.estandares);

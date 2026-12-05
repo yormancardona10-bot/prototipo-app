@@ -1,44 +1,43 @@
-// Composables de retroalimentación háptica para Expo (expo-haptics).
-// Genera feedback táctil nativo en iOS y Android sin dependencias externas.
+// Retroalimentación háptica ligera para Web (navigator.vibrate con fallback seguro).
 
-import * as Haptics from 'expo-haptics';
+function vibrar(patron: number | number[]): void {
+  try {
+    if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+      navigator.vibrate(patron);
+    }
+  } catch {
+    // Sin soporte de vibración en el navegador
+  }
+}
 
-/** Impacto ligero (tap suave). */
 export function impactoLigero(): void {
-  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+  vibrar(8);
 }
 
-/** Impacto medio (click estándar). */
 export function impactoMedio(): void {
-  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+  vibrar(14);
 }
 
-/** Impacto pesado (confirmación fuerte). */
 export function impactoPesado(): void {
-  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
+  vibrar(26);
 }
 
-/** Notificación de éxito. */
 export function notificacionExito(): void {
-  Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+  vibrar([10, 30, 12]);
 }
 
-/** Notificación de advertencia. */
 export function notificacionAdvertencia(): void {
-  Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+  vibrar([16, 40, 16]);
 }
 
-/** Notificación de error. */
 export function notificacionError(): void {
-  Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+  vibrar([24, 35, 24, 35, 30]);
 }
 
-/** Selección (para pickers, toggles). */
 export function seleccion(): void {
-  Haptics.selectionAsync();
+  vibrar(5);
 }
 
-/** Hook principal para usar en componentes. */
 export function useHaptics() {
   return {
     ligero: impactoLigero,
@@ -51,37 +50,35 @@ export function useHaptics() {
   };
 }
 
-/** Feedback diferenciado según nivel de riesgo GTC-45. */
 export function feedbackPorNivelRiesgo(nivel: 'I' | 'II' | 'III' | 'IV'): void {
   switch (nivel) {
     case 'I':
-      impactoPesado(); // Crítico: feedback fuerte
+      impactoPesado();
       break;
     case 'II':
-      impactoMedio(); // Alto: feedback medio
+      impactoMedio();
       break;
     case 'III':
-      impactoLigero(); // Medio: feedback ligero
+      impactoLigero();
       break;
     case 'IV':
-      seleccion(); // Seguro: feedback sutil
+      seleccion();
       break;
   }
 }
 
-/** Feedback para acciones de control (jerarquía GTC-45). */
 export function feedbackControl(tipo: 'eliminacion' | 'sustitucion' | 'ingenieria' | 'administrativo' | 'epp'): void {
   switch (tipo) {
     case 'eliminacion':
     case 'sustitucion':
-      impactoPesado(); // Mayor efectividad: confirmación fuerte
+      impactoPesado();
       break;
     case 'ingenieria':
       impactoMedio();
       break;
     case 'administrativo':
     case 'epp':
-      impactoLigero(); // Menor efectividad: feedback sutil
+      impactoLigero();
       break;
   }
 }

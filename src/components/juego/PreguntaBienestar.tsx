@@ -2,15 +2,13 @@
 // Acertar recupera vida y suma puntos; fallar solo muestra la explicación.
 
 import React from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
 import {
   ArrowRight,
   CircleCheck,
   CircleX,
   HeartPulse,
   Lightbulb,
-} from 'lucide-react-native';
+} from 'lucide-react';
 import { formatearEntero } from '@/utils/formato';
 import type {
   PreguntaBienestar as Pregunta,
@@ -39,343 +37,142 @@ export function PreguntaBienestar({
   const contestada = respuesta != null;
 
   return (
-    <View style={styles.overlay}>
-      <ScrollView
-        contentContainerStyle={styles.scroll}
-        showsVerticalScrollIndicator={false}
-      >
-        <View style={styles.tarjeta}>
-          <LinearGradient
-            colors={['rgba(34, 197, 94, 0.16)', 'rgba(4, 1, 11, 0)']}
-            style={StyleSheet.absoluteFill}
-            pointerEvents="none"
-          />
+    <div className="absolute inset-0 z-[600] flex items-center justify-center overflow-y-auto bg-[#04010B]/95 px-4 py-5">
+      <div className="relative flex w-full max-w-[460px] flex-col gap-3 overflow-hidden rounded-[22px] border border-[#22C55E]/45 bg-[#0A140E] p-[18px]">
+        <div
+          className="pointer-events-none absolute inset-0"
+          style={{
+            background: 'linear-gradient(180deg, rgba(34, 197, 94, 0.16) 0%, rgba(4, 1, 11, 0) 100%)',
+          }}
+        />
 
-          <View style={styles.badge}>
-            <HeartPulse size={13} color="#22C55E" />
-            <Text style={styles.badgeTexto}>PAUSA DE BIENESTAR</Text>
-          </View>
+        <div className="relative flex w-fit items-center gap-1.5 rounded-lg border border-[#22C55E]/40 bg-[#22C55E]/12 px-2.5 py-1">
+          <HeartPulse size={13} color="#22C55E" />
+          <span className="text-[8.5px] font-black tracking-[0.8px] text-[#86EFAC]">
+            PAUSA DE BIENESTAR
+          </span>
+        </div>
 
-          <Text style={styles.titulo}>Cuida tu vida</Text>
-          <Text style={styles.descripcion}>
-            Recibiste <Text style={styles.dano}>-{dano} de vida</Text> y te queda{' '}
-            <Text style={styles.vida}>{vidaActual} %</Text>. Acierta y recuperas{' '}
-            <Text style={styles.vida}>+15</Text>.
-          </Text>
+        <h2 className="relative text-[25px] font-black leading-tight tracking-[-0.5px] text-[#F0FDF4]">
+          Cuida tu vida
+        </h2>
 
-          <View style={styles.preguntaCaja}>
-            <Text style={styles.pregunta}>{pregunta.pregunta}</Text>
-          </View>
+        <p className="relative text-[12px] leading-[18px] text-[#B6C8BE]">
+          Recibiste <span className="font-extrabold text-[#FCA5A5]">-{dano} de vida</span> y te queda{' '}
+          <span className="font-black text-[#86EFAC]">{vidaActual} %</span>. Acierta y recuperas{' '}
+          <span className="font-black text-[#86EFAC]">+15</span>.
+        </p>
 
-          <View style={styles.opciones}>
-            {pregunta.opciones.map((opcion, indice) => {
-              const esCorrecta = indice === pregunta.correcta;
-              const esSeleccionada = respuesta?.indice === indice;
-              const mostrarCorrecta = contestada && esCorrecta;
-              const mostrarIncorrecta = contestada && esSeleccionada && !esCorrecta;
+        <div className="relative rounded-[10px] border-l-[3px] border-l-[#22C55E] bg-[#22C55E]/7 px-3 py-2.5">
+          <p className="text-[14px] font-extrabold leading-5 text-[#F0FDF4]">{pregunta.pregunta}</p>
+        </div>
 
-              return (
-                <Pressable
-                  key={opcion}
-                  onPress={contestada ? undefined : () => onResponder(indice)}
-                  disabled={contestada}
-                  style={({ pressed }) => [
-                    styles.opcion,
-                    mostrarCorrecta && styles.opcionCorrecta,
-                    mostrarIncorrecta && styles.opcionIncorrecta,
-                    contestada && !mostrarCorrecta && !mostrarIncorrecta && styles.opcionApagada,
-                    pressed && !contestada && styles.opcionPresionada,
-                  ]}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Opción ${LETRAS[indice]}: ${opcion}`}
-                  accessibilityState={{ selected: esSeleccionada, disabled: contestada }}
-                >
-                  <View
-                    style={[
-                      styles.letra,
-                      mostrarCorrecta && styles.letraCorrecta,
-                      mostrarIncorrecta && styles.letraIncorrecta,
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        styles.letraTexto,
-                        (mostrarCorrecta || mostrarIncorrecta) && styles.letraTextoActiva,
-                      ]}
-                    >
-                      {LETRAS[indice]}
-                    </Text>
-                  </View>
-                  <Text
-                    style={[
-                      styles.opcionTexto,
-                      (mostrarCorrecta || mostrarIncorrecta) && styles.opcionTextoActiva,
-                    ]}
-                  >
-                    {opcion}
-                  </Text>
-                  {mostrarCorrecta && <CircleCheck size={18} color="#22C55E" />}
-                  {mostrarIncorrecta && <CircleX size={18} color="#EF4444" />}
-                </Pressable>
-              );
-            })}
-          </View>
+        <div className="relative flex flex-col gap-2">
+          {pregunta.opciones.map((opcion, indice) => {
+            const esCorrecta = indice === pregunta.correcta;
+            const esSeleccionada = respuesta?.indice === indice;
+            const mostrarCorrecta = contestada && esCorrecta;
+            const mostrarIncorrecta = contestada && esSeleccionada && !esCorrecta;
 
-          {respuesta && (
-            <View
-              style={[
-                styles.feedback,
-                respuesta.correcta ? styles.feedbackBien : styles.feedbackMal,
-              ]}
-            >
-              <View style={styles.feedbackFila}>
-                {respuesta.correcta ? (
-                  <CircleCheck size={17} color="#22C55E" />
-                ) : (
-                  <CircleX size={17} color="#EF4444" />
-                )}
-                <Text
-                  style={[
-                    styles.feedbackTitulo,
-                    { color: respuesta.correcta ? '#22C55E' : '#EF4444' },
-                  ]}
-                >
-                  {respuesta.correcta
-                    ? `¡CORRECTO! ${respuesta.vida > 0 ? `+${respuesta.vida} VIDA` : 'VIDA AL MÁXIMO'} · +${formatearEntero(respuesta.puntos)} PTS`
-                    : 'RESPUESTA INCORRECTA'}
-                </Text>
-              </View>
+            let estiloOpcion = 'border-slate-400/30 bg-white/[0.03] hover:bg-[#22C55E]/10';
+            if (mostrarCorrecta) estiloOpcion = 'border-[#22C55E] bg-[#22C55E]/15';
+            else if (mostrarIncorrecta) estiloOpcion = 'border-[#EF4444] bg-[#EF4444]/12';
+            else if (contestada) estiloOpcion = 'border-slate-400/20 bg-white/[0.02] opacity-55';
 
-              {!respuesta.correcta && (
-                <Text style={styles.respuestaCorrecta}>
-                  La respuesta correcta era: {pregunta.opciones[pregunta.correcta]}
-                </Text>
-              )}
-
-              <View style={styles.explicacionFila}>
-                <Lightbulb size={14} color="#FDE68A" />
-                <Text style={styles.explicacion}>{pregunta.explicacion}</Text>
-              </View>
-            </View>
-          )}
-
-          {respuesta ? (
-            <Pressable
-              onPress={onContinuar}
-              style={({ pressed }) => [styles.botonContenedor, pressed && styles.botonPresionado]}
-              accessibilityRole="button"
-              accessibilityLabel="Continuar la carrera"
-            >
-              <LinearGradient
-                colors={['#22D3EE', '#22C55E']}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 1 }}
-                style={styles.boton}
+            return (
+              <button
+                type="button"
+                key={opcion}
+                onClick={contestada ? undefined : () => onResponder(indice)}
+                disabled={contestada}
+                aria-label={`Opción ${LETRAS[indice]}: ${opcion}`}
+                className={`flex w-full items-center gap-2.5 rounded-xl border px-2.5 py-2.5 text-left transition ${
+                  contestada ? 'cursor-default' : 'cursor-pointer active:scale-[0.99]'
+                } ${estiloOpcion}`}
               >
-                <Text style={styles.botonTexto}>CONTINUAR CARRERA</Text>
-                <ArrowRight size={18} color="#04010B" />
-              </LinearGradient>
-            </Pressable>
-          ) : (
-            <Text style={styles.nota}>La carrera está en pausa mientras respondes.</Text>
-          )}
-        </View>
-      </ScrollView>
-    </View>
+                <span
+                  className={`flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-full border text-[11px] font-black ${
+                    mostrarCorrecta
+                      ? 'border-[#22C55E] bg-[#22C55E] text-[#04010B]'
+                      : mostrarIncorrecta
+                        ? 'border-[#EF4444] bg-[#EF4444] text-[#04010B]'
+                        : 'border-slate-400/30 bg-slate-400/15 text-slate-200'
+                  }`}
+                >
+                  {LETRAS[indice]}
+                </span>
+                <span
+                  className={`flex-1 text-[11.5px] leading-4 ${
+                    mostrarCorrecta || mostrarIncorrecta
+                      ? 'font-bold text-[#F0FDF4]'
+                      : 'text-[#D7E3DC]'
+                  }`}
+                >
+                  {opcion}
+                </span>
+                {mostrarCorrecta && <CircleCheck size={18} color="#22C55E" />}
+                {mostrarIncorrecta && <CircleX size={18} color="#EF4444" />}
+              </button>
+            );
+          })}
+        </div>
+
+        {respuesta && (
+          <div
+            className={`relative flex flex-col gap-1.5 rounded-xl border p-3 ${
+              respuesta.correcta
+                ? 'border-[#22C55E]/45 bg-[#22C55E]/10'
+                : 'border-[#EF4444]/45 bg-[#EF4444]/10'
+            }`}
+          >
+            <div className="flex items-center gap-1.5">
+              {respuesta.correcta ? (
+                <CircleCheck size={17} color="#22C55E" />
+              ) : (
+                <CircleX size={17} color="#EF4444" />
+              )}
+              <span
+                className="flex-1 text-[9.5px] font-black tracking-[0.5px]"
+                style={{ color: respuesta.correcta ? '#22C55E' : '#EF4444' }}
+              >
+                {respuesta.correcta
+                  ? `¡CORRECTO! ${respuesta.vida > 0 ? `+${respuesta.vida} VIDA` : 'VIDA AL MÁXIMO'} · +${formatearEntero(respuesta.puntos)} PTS`
+                  : 'RESPUESTA INCORRECTA'}
+              </span>
+            </div>
+
+            {!respuesta.correcta && (
+              <p className="text-[10.5px] font-bold leading-[15px] text-[#FCA5A5]">
+                La respuesta correcta era: {pregunta.opciones[pregunta.correcta]}
+              </p>
+            )}
+
+            <div className="flex items-start gap-1.5">
+              <Lightbulb size={14} color="#FDE68A" className="mt-0.5 shrink-0" />
+              <p className="flex-1 text-[10.5px] leading-[15px] text-[#C7D2CB]">
+                {pregunta.explicacion}
+              </p>
+            </div>
+          </div>
+        )}
+
+        {respuesta ? (
+          <button
+            type="button"
+            onClick={onContinuar}
+            aria-label="Continuar la carrera"
+            className="relative mt-0.5 flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl py-3.5 text-[12.5px] font-black tracking-[0.5px] text-[#04010B] transition hover:brightness-105 active:scale-[0.99]"
+            style={{ background: 'linear-gradient(135deg, #22D3EE 0%, #22C55E 100%)' }}
+          >
+            <span>CONTINUAR CARRERA</span>
+            <ArrowRight size={18} color="#04010B" />
+          </button>
+        ) : (
+          <p className="relative text-center text-[9.5px] text-[#6B7F91]">
+            La carrera está en pausa mientras respondes.
+          </p>
+        )}
+      </div>
+    </div>
   );
 }
-
-const styles = StyleSheet.create({
-  overlay: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    backgroundColor: 'rgba(4, 1, 11, 0.94)',
-    zIndex: 600,
-    paddingHorizontal: 16,
-    paddingVertical: 18,
-  },
-  scroll: {
-    flexGrow: 1,
-    justifyContent: 'center',
-  },
-  tarjeta: {
-    borderRadius: 22,
-    borderWidth: 1,
-    borderColor: 'rgba(34, 197, 94, 0.45)',
-    backgroundColor: 'rgba(10, 20, 14, 0.98)',
-    padding: 18,
-    gap: 12,
-    overflow: 'hidden',
-  },
-  badge: {
-    alignSelf: 'flex-start',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    borderWidth: 1,
-    borderColor: 'rgba(34, 197, 94, 0.4)',
-    backgroundColor: 'rgba(34, 197, 94, 0.12)',
-    paddingHorizontal: 9,
-    paddingVertical: 5,
-    borderRadius: 8,
-  },
-  badgeTexto: {
-    color: '#86EFAC',
-    fontSize: 8.5,
-    fontWeight: '900',
-    letterSpacing: 0.8,
-  },
-  titulo: {
-    color: '#F0FDF4',
-    fontSize: 25,
-    fontWeight: '900',
-    letterSpacing: -0.5,
-  },
-  descripcion: {
-    color: '#B6C8BE',
-    fontSize: 12,
-    lineHeight: 18,
-  },
-  dano: { color: '#FCA5A5', fontWeight: '800' },
-  vida: { color: '#86EFAC', fontWeight: '900' },
-  preguntaCaja: {
-    borderLeftWidth: 3,
-    borderLeftColor: '#22C55E',
-    backgroundColor: 'rgba(34, 197, 94, 0.07)',
-    borderRadius: 10,
-    paddingVertical: 10,
-    paddingHorizontal: 11,
-  },
-  pregunta: {
-    color: '#F0FDF4',
-    fontSize: 14,
-    lineHeight: 20,
-    fontWeight: '800',
-  },
-  opciones: { gap: 8 },
-  opcion: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 9,
-    borderWidth: 1,
-    borderColor: 'rgba(148, 163, 184, 0.28)',
-    backgroundColor: 'rgba(255, 255, 255, 0.03)',
-    borderRadius: 12,
-    paddingVertical: 10,
-    paddingHorizontal: 10,
-  },
-  opcionCorrecta: {
-    borderColor: '#22C55E',
-    backgroundColor: 'rgba(34, 197, 94, 0.14)',
-  },
-  opcionIncorrecta: {
-    borderColor: '#EF4444',
-    backgroundColor: 'rgba(239, 68, 68, 0.12)',
-  },
-  opcionApagada: { opacity: 0.55 },
-  opcionPresionada: {
-    backgroundColor: 'rgba(34, 197, 94, 0.1)',
-    transform: [{ scale: 0.99 }],
-  },
-  letra: {
-    width: 26,
-    height: 26,
-    borderRadius: 13,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: 'rgba(148, 163, 184, 0.16)',
-    borderWidth: 1,
-    borderColor: 'rgba(148, 163, 184, 0.3)',
-  },
-  letraCorrecta: {
-    backgroundColor: '#22C55E',
-    borderColor: '#22C55E',
-  },
-  letraIncorrecta: {
-    backgroundColor: '#EF4444',
-    borderColor: '#EF4444',
-  },
-  letraTexto: {
-    color: '#CBD5E1',
-    fontSize: 11,
-    fontWeight: '900',
-  },
-  letraTextoActiva: { color: '#04010B' },
-  opcionTexto: {
-    flex: 1,
-    color: '#D7E3DC',
-    fontSize: 11.5,
-    lineHeight: 16,
-  },
-  opcionTextoActiva: { color: '#F0FDF4', fontWeight: '700' },
-  feedback: {
-    borderRadius: 12,
-    borderWidth: 1,
-    padding: 11,
-    gap: 7,
-  },
-  feedbackBien: {
-    borderColor: 'rgba(34, 197, 94, 0.45)',
-    backgroundColor: 'rgba(34, 197, 94, 0.08)',
-  },
-  feedbackMal: {
-    borderColor: 'rgba(239, 68, 68, 0.45)',
-    backgroundColor: 'rgba(239, 68, 68, 0.08)',
-  },
-  feedbackFila: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 7,
-  },
-  feedbackTitulo: {
-    flex: 1,
-    fontSize: 9.5,
-    fontWeight: '900',
-    letterSpacing: 0.5,
-  },
-  respuestaCorrecta: {
-    color: '#FCA5A5',
-    fontSize: 10.5,
-    lineHeight: 15,
-    fontWeight: '700',
-  },
-  explicacionFila: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 6,
-  },
-  explicacion: {
-    flex: 1,
-    color: '#C7D2CB',
-    fontSize: 10.5,
-    lineHeight: 15,
-  },
-  botonContenedor: {
-    borderRadius: 12,
-    overflow: 'hidden',
-    marginTop: 2,
-  },
-  boton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    paddingVertical: 13,
-    borderRadius: 12,
-  },
-  botonTexto: {
-    color: '#04010B',
-    fontSize: 12.5,
-    fontWeight: '900',
-    letterSpacing: 0.5,
-  },
-  botonPresionado: { opacity: 0.85, transform: [{ scale: 0.99 }] },
-  nota: {
-    color: '#6B7F91',
-    fontSize: 9.5,
-    textAlign: 'center',
-  },
-});

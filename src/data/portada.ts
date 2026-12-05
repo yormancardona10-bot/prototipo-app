@@ -1,5 +1,4 @@
-// Datos de la portada móvil: accesos directos a cada pantalla y perfiles.
-// La portada es corta a propósito: primero se entra, luego se explora.
+// Datos de la portada: accesos directos a cada pantalla y perfiles.
 
 import {
   Box,
@@ -17,7 +16,7 @@ import {
   Search,
   ShieldCheck,
   type LucideIcon,
-} from 'lucide-react-native';
+} from 'lucide-react';
 import type { Rol } from '@/types/sst';
 
 export interface ModuloPortada {
@@ -28,7 +27,6 @@ export interface ModuloPortada {
   Icono: LucideIcon;
 }
 
-/** Los 12 accesos directos de la portada, en el orden en que se usan. */
 export const MODULOS_PORTADA: readonly ModuloPortada[] = [
   { id: 'panel', titulo: 'Panel', ruta: '/panel', color: '#A3E635', Icono: LayoutDashboard },
   { id: 'gemelo', titulo: 'Gemelo 3D', ruta: '/gemelo', color: '#2DD4BF', Icono: Box },
@@ -52,7 +50,6 @@ export interface PerfilPortada {
   Icono: LucideIcon;
 }
 
-/** Perfiles operativos; al tocar uno se cambia el rol del store y se entra. */
 export const PERFILES_PORTADA: readonly PerfilPortada[] = [
   {
     id: 'coordinador',

@@ -1,19 +1,8 @@
 // Modal táctico del Puente de Sincronización Offline: QR compacto, JSON firmado e importación.
 
 import React, { useMemo, useState } from 'react';
-import {
-  Modal,
-  ScrollView,
-  Share,
-  StyleSheet,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View,
-} from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import QRCode from 'react-native-qrcode-svg';
-import { Download, FileJson, QrCode, Share2, ShieldCheck, X } from 'lucide-react-native';
+import { QRCodeSVG } from 'qrcode.react';
+import { Check, Copy, Download, FileJson, QrCode, ShieldCheck, X } from 'lucide-react';
 import { useSstStore } from '@/stores/useSstStore';
 import { useHaptics } from '@/composables/useHaptics';
 import { crearResumenQr, firmarPaquete, validarPaqueteImportado } from '@/utils/syncBridge';
@@ -35,9 +24,9 @@ export function SyncBridgeModal({ visible, onCerrar }: Props) {
 
   const [modo, setModo] = useState<Modo>('qr');
   const [textoImport, setTextoImport] = useState('');
+  const [copiado, setCopiado] = useState(false);
   const [mensaje, setMensaje] = useState<{ ok: boolean; texto: string } | null>(null);
 
-  // El paquete se recalcula solo mientras el modal está visible.
   const paquete = useMemo(
     () => (visible ? firmarPaquete(generarPaqueteSync(), estado) : null),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -46,16 +35,37 @@ export function SyncBridgeModal({ visible, onCerrar }: Props) {
   const resumenQr = useMemo(() => (paquete ? crearResumenQr(paquete) : ''), [paquete]);
   const json = useMemo(() => (paquete ? JSON.stringify(paquete, null, 2) : ''), [paquete]);
 
+  if (!visible) return null;
+
   const cambiarModo = (m: Modo) => {
     ligero();
     setModo(m);
     setMensaje(null);
   };
 
-  const compartir = async () => {
+  const copiarJson = async () => {
     if (!paquete) return;
     try {
-      await Share.share({ title: 'SISGESST Sync', message: JSON.stringify(paquete) });
+      await navigator.clipboard.writeText(JSON.stringify(paquete));
+      await marcarColaExportada();
+      setCopiado(true);
+      exito();
+      setTimeout(() => setCopiado(false), 1800);
+    } catch {
+      advertencia();
+    }
+  };
+
+  const descargarJson = async () => {
+    if (!paquete) return;
+    try {
+      const blob = new Blob([json], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `sisgesst-sync-${paquete.cuerpo.empresaActiva.id}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
       await marcarColaExportada();
       exito();
     } catch {
@@ -101,125 +111,135 @@ export function SyncBridgeModal({ visible, onCerrar }: Props) {
   ];
 
   return (
-    <Modal visible={visible} animationType="slide" transparent onRequestClose={onCerrar}>
-      <View style={styles.fondo}>
-        <SafeAreaView style={styles.panel} edges={['bottom']}>
-          <View style={styles.fila}>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.tag}>PUENTE OFFLINE · SIN INTERNET</Text>
-              <Text style={styles.titulo}>Sincronización App ↔ Web</Text>
-            </View>
-            <TouchableOpacity onPress={onCerrar} style={styles.cerrar} accessibilityLabel="Cerrar sincronización">
-              <X size={18} color="#94A3B8" />
-            </TouchableOpacity>
-          </View>
+    <div
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/80 p-0 sm:items-center sm:p-4"
+      onClick={onCerrar}
+    >
+      <div
+        className="flex max-h-[88vh] w-full max-w-lg flex-col gap-3 rounded-t-[22px] border border-[#22C55E]/40 bg-[#08130C] p-5 sm:rounded-[22px]"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-center justify-between gap-2">
+          <div>
+            <div className="text-[9.5px] font-black tracking-[0.8px] text-[#2DD4BF]">
+              PUENTE OFFLINE · SIN INTERNET
+            </div>
+            <h2 className="text-[17px] font-extrabold text-[#F2FFF7]">
+              Sincronización App ↔ Web
+            </h2>
+          </div>
+          <button
+            type="button"
+            onClick={onCerrar}
+            aria-label="Cerrar sincronización"
+            className="cursor-pointer rounded-lg p-1.5 text-[#94A3B8] hover:bg-white/5 hover:text-white"
+          >
+            <X size={18} />
+          </button>
+        </div>
 
-          <View style={styles.tabs}>
-            {TABS.map(({ id, label, Icono }) => (
-              <TouchableOpacity key={id} style={[styles.tab, modo === id && styles.tabActivo]} onPress={() => cambiarModo(id)}>
-                <Icono size={14} color={modo === id ? '#050B07' : '#88B59A'} />
-                <Text style={[styles.tabTxt, modo === id && { color: '#050B07' }]}>{label}</Text>
-              </TouchableOpacity>
-            ))}
-          </View>
+        <div className="flex gap-2">
+          {TABS.map(({ id, label, Icono }) => (
+            <button
+              type="button"
+              key={id}
+              onClick={() => cambiarModo(id)}
+              className={`flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-[10px] border py-2 text-xs font-extrabold transition ${
+                modo === id
+                  ? 'border-[#A3E635] bg-[#A3E635] text-[#050B07]'
+                  : 'border-[#1E3A2A] bg-[#050B07] text-[#88B59A] hover:border-[#22C55E]/60'
+              }`}
+            >
+              <Icono size={14} />
+              <span>{label}</span>
+            </button>
+          ))}
+        </div>
 
-          <ScrollView contentContainerStyle={{ gap: 12 }} showsVerticalScrollIndicator={false}>
-            {modo === 'qr' && paquete && (
-              <View style={styles.centro}>
-                <View style={styles.qrCaja}>
-                  <QRCode value={resumenQr} size={210} backgroundColor="#FFFFFF" color="#050B07" ecl="L" />
-                </View>
-                <Text style={styles.ayuda}>
-                  Resumen compacto: empresa, cumplimiento PHVA ({paquete.cuerpo.resumenPhva.puntajeGlobal ?? '—'}%) y hallazgos críticos.
-                  Escanéalo desde el prototipo web.
-                </Text>
-                <View style={styles.firma}>
-                  <ShieldCheck size={13} color="#A3E635" />
-                  <Text style={styles.firmaTxt}>checksum {paquete.firma.checksum} · {paquete.firma.firmadoEn.slice(0, 19)}</Text>
-                </View>
-              </View>
-            )}
+        <div className="flex flex-col gap-3 overflow-y-auto pr-1">
+          {modo === 'qr' && paquete && (
+            <div className="flex flex-col items-center gap-3 py-1">
+              <div className="rounded-[14px] bg-white p-3">
+                <QRCodeSVG value={resumenQr} size={200} bgColor="#FFFFFF" fgColor="#050B07" level="L" />
+              </div>
+              <p className="text-center text-[11.5px] leading-relaxed text-[#9EC5B0]">
+                Resumen compacto: empresa, cumplimiento PHVA (
+                {paquete.cuerpo.resumenPhva.puntajeGlobal ?? '—'}%) y hallazgos críticos. Escanéalo
+                desde otro dispositivo SISGESST.
+              </p>
+              <div className="flex items-center gap-1.5 font-mono text-[10.5px] text-[#A3E635]">
+                <ShieldCheck size={14} color="#A3E635" />
+                <span>
+                  checksum {paquete.firma.checksum} · {paquete.firma.firmadoEn.slice(0, 19)}
+                </span>
+              </div>
+            </div>
+          )}
 
-            {modo === 'json' && paquete && (
-              <>
-                <ScrollView style={styles.jsonCaja} nestedScrollEnabled>
-                  <Text style={styles.jsonTxt}>{json}</Text>
-                </ScrollView>
-                <TouchableOpacity style={styles.primario} onPress={compartir} activeOpacity={0.9}>
-                  <Share2 size={16} color="#050B07" />
-                  <Text style={styles.primarioTxt}>Compartir paquete firmado</Text>
-                </TouchableOpacity>
-              </>
-            )}
-
-            {modo === 'importar' && (
-              <>
-                <Text style={styles.ayuda}>
-                  Pega el JSON firmado generado por la web o por otro dispositivo. Se valida el checksum antes de actualizar los estándares.
-                </Text>
-                <TextInput
-                  style={styles.entrada}
-                  multiline
-                  value={textoImport}
-                  onChangeText={setTextoImport}
-                  placeholder='{"cuerpo":{...},"firma":{...}}'
-                  placeholderTextColor="#6B8E7A"
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                />
-                <TouchableOpacity
-                  style={[styles.primario, textoImport.trim().length === 0 && { opacity: 0.45 }]}
-                  onPress={importar}
-                  disabled={textoImport.trim().length === 0}
-                  activeOpacity={0.9}
+          {modo === 'json' && paquete && (
+            <>
+              <pre className="max-h-[280px] overflow-auto rounded-xl border border-[#1B3526] bg-[#030805] p-3 font-mono text-[10.5px] leading-relaxed text-[#A3E635]">
+                {json}
+              </pre>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={copiarJson}
+                  className="flex flex-1 cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#A3E635] py-3 text-xs font-black text-[#050B07] transition active:scale-95"
                 >
-                  <Download size={16} color="#050B07" />
-                  <Text style={styles.primarioTxt}>Validar e importar</Text>
-                </TouchableOpacity>
-              </>
-            )}
+                  {copiado ? <Check size={15} /> : <Copy size={15} />}
+                  <span>{copiado ? 'Copiado' : 'Copiar JSON'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={descargarJson}
+                  className="flex flex-1 cursor-pointer items-center justify-center gap-2 rounded-xl border border-[#A3E635]/50 bg-[#0B1710] py-3 text-xs font-extrabold text-[#ECFCCB] transition active:scale-95"
+                >
+                  <Download size={15} />
+                  <span>Descargar .json</span>
+                </button>
+              </div>
+            </>
+          )}
 
-            {mensaje && (
-              <Text style={[styles.mensaje, { color: mensaje.ok ? '#A3E635' : '#FCA5A5', borderColor: mensaje.ok ? '#A3E635' : '#EF4444' }]}>
-                {mensaje.texto}
-              </Text>
-            )}
-          </ScrollView>
-        </SafeAreaView>
-      </View>
-    </Modal>
+          {modo === 'importar' && (
+            <>
+              <p className="text-center text-[11.5px] leading-relaxed text-[#9EC5B0]">
+                Pega el JSON firmado generado por otro dispositivo. Se valida el checksum antes de
+                actualizar los estándares.
+              </p>
+              <textarea
+                rows={6}
+                value={textoImport}
+                onChange={(e) => setTextoImport(e.target.value)}
+                placeholder='{"cuerpo":{...},"firma":{...}}'
+                className="w-full rounded-xl border border-[#1E3A2A] bg-[#030805] p-3 font-mono text-[11px] text-[#F2FFF7] placeholder-[#6B8E7A] focus:border-[#A3E635] focus:outline-none"
+              />
+              <button
+                type="button"
+                disabled={textoImport.trim().length === 0}
+                onClick={importar}
+                className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#A3E635] py-3 text-sm font-black text-[#050B07] transition active:scale-95 disabled:cursor-not-allowed disabled:opacity-45"
+              >
+                <Download size={16} />
+                <span>Validar e importar</span>
+              </button>
+            </>
+          )}
+
+          {mensaje && (
+            <div
+              className={`rounded-[10px] border p-2.5 text-xs font-bold ${
+                mensaje.ok
+                  ? 'border-[#A3E635] text-[#A3E635]'
+                  : 'border-[#EF4444] text-[#FCA5A5]'
+              }`}
+            >
+              {mensaje.texto}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
   );
 }
-
-const styles = StyleSheet.create({
-  fondo: { flex: 1, backgroundColor: 'rgba(0,0,0,0.82)', justifyContent: 'flex-end' },
-  panel: {
-    backgroundColor: '#08130C',
-    borderTopLeftRadius: 22,
-    borderTopRightRadius: 22,
-    borderTopWidth: 1.5,
-    borderColor: '#22C55E66',
-    padding: 18,
-    maxHeight: '88%',
-    gap: 12,
-  },
-  fila: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  tag: { color: '#2DD4BF', fontSize: 9, fontWeight: '900', letterSpacing: 0.8 },
-  titulo: { color: '#F2FFF7', fontSize: 17, fontWeight: '800' },
-  cerrar: { padding: 6 },
-  tabs: { flexDirection: 'row', gap: 8 },
-  tab: { flex: 1, flexDirection: 'row', gap: 6, justifyContent: 'center', alignItems: 'center', paddingVertical: 9, borderRadius: 10, borderWidth: 1, borderColor: '#1E3A2A', backgroundColor: '#050B07' },
-  tabActivo: { backgroundColor: '#A3E635', borderColor: '#A3E635' },
-  tabTxt: { color: '#88B59A', fontSize: 12, fontWeight: '800' },
-  centro: { alignItems: 'center', gap: 12 },
-  qrCaja: { backgroundColor: '#FFFFFF', padding: 12, borderRadius: 14 },
-  ayuda: { color: '#9EC5B0', fontSize: 11.5, lineHeight: 16, textAlign: 'center' },
-  firma: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  firmaTxt: { color: '#A3E635', fontSize: 10, fontFamily: 'monospace' },
-  jsonCaja: { backgroundColor: '#030805', borderRadius: 12, padding: 12, borderWidth: 1, borderColor: '#1B3526', maxHeight: 300 },
-  jsonTxt: { color: '#A3E635', fontSize: 10, fontFamily: 'monospace', lineHeight: 14 },
-  primario: { backgroundColor: '#A3E635', paddingVertical: 13, borderRadius: 12, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 8 },
-  primarioTxt: { color: '#050B07', fontSize: 14, fontWeight: '900' },
-  entrada: { minHeight: 140, backgroundColor: '#030805', borderRadius: 12, borderWidth: 1, borderColor: '#1E3A2A', padding: 12, color: '#F2FFF7', fontSize: 11, fontFamily: 'monospace', textAlignVertical: 'top' },
-  mensaje: { fontSize: 12, fontWeight: '700', borderWidth: 1, borderRadius: 10, padding: 10 },
-});

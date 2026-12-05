@@ -1,29 +1,7 @@
-// Escultura Supernova Orbital 3D interactiva para móvil (espejo de SupernovaOrbitalHero.vue).
-// Integra el núcleo volumétrico SST con anillos contrarrotantes y los 5 botones vivos
-// de los módulos críticos posicionados alrededor y en el dock orbital sin recortes.
+// Escultura Supernova Orbital 3D interactiva para Web.
+// Integra el núcleo volumétrico SST con anillos contrarrotantes y los 5 botones vivos.
 
-import React, { useCallback, useId, useRef, useState } from 'react';
-import {
-  Animated,
-  AppState,
-  Easing,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
-import { useFocusEffect } from 'expo-router';
-import Svg, {
-  Circle,
-  Defs,
-  Ellipse,
-  G,
-  Line,
-  Path,
-  RadialGradient,
-  Rect,
-  Stop,
-} from 'react-native-svg';
+import React, { useId, useState } from 'react';
 import {
   Activity,
   AlertTriangle,
@@ -32,7 +10,7 @@ import {
   Cpu,
   FileCheck2,
   type LucideIcon,
-} from 'lucide-react-native';
+} from 'lucide-react';
 
 export interface NodoOrbital {
   id: string;
@@ -41,144 +19,24 @@ export interface NodoOrbital {
   ruta: string;
   color: string;
   Icono: LucideIcon;
-  posicion: 'supIzq' | 'supDer' | 'infIzq' | 'infDer' | 'centroInf';
 }
 
 const NODOS_SUPERNOVA: readonly NodoOrbital[] = [
-  {
-    id: 'mando',
-    titulo: 'Centro de Mando',
-    etiqueta: '01 HUB',
-    ruta: '/panel',
-    color: '#A3E635',
-    Icono: Activity,
-    posicion: 'supIzq',
-  },
-  {
-    id: 'gemelo',
-    titulo: 'Gemelo 3D',
-    etiqueta: '3D LIVE',
-    ruta: '/gemelo',
-    color: '#2DD4BF',
-    Icono: Cpu,
-    posicion: 'supDer',
-  },
-  {
-    id: 'gtc45',
-    titulo: 'Matriz GTC-45',
-    etiqueta: 'RIESGOS',
-    ruta: '/gtc45',
-    color: '#F59E0B',
-    Icono: AlertTriangle,
-    posicion: 'infIzq',
-  },
-  {
-    id: 'res0312',
-    titulo: 'Res. 0312 PHVA',
-    etiqueta: '21 EST.',
-    ruta: '/phva',
-    color: '#22C55E',
-    Icono: ClipboardCheck,
-    posicion: 'infDer',
-  },
-  {
-    id: 'informe',
-    titulo: 'Informe Ejecutivo',
-    etiqueta: 'ACTA SST',
-    ruta: '/informe',
-    color: '#38BDF8',
-    Icono: FileCheck2,
-    posicion: 'centroInf',
-  },
+  { id: 'mando', titulo: 'Centro de Mando', etiqueta: '01 HUB', ruta: '/panel', color: '#A3E635', Icono: Activity },
+  { id: 'gemelo', titulo: 'Gemelo 3D', etiqueta: '3D LIVE', ruta: '/gemelo', color: '#2DD4BF', Icono: Cpu },
+  { id: 'gtc45', titulo: 'Matriz GTC-45', etiqueta: 'RIESGOS', ruta: '/gtc45', color: '#F59E0B', Icono: AlertTriangle },
+  { id: 'res0312', titulo: 'Res. 0312 PHVA', etiqueta: '21 EST.', ruta: '/phva', color: '#22C55E', Icono: ClipboardCheck },
+  { id: 'informe', titulo: 'Informe Ejecutivo', etiqueta: 'ACTA SST', ruta: '/informe', color: '#38BDF8', Icono: FileCheck2 },
 ];
 
 interface Props {
-  ancho: number;
   puntajePhva?: number | null;
   onNavegar: (ruta: string) => void;
 }
 
-export function HeroOrbital({ ancho, puntajePhva, onNavegar }: Props) {
+export function HeroOrbital({ puntajePhva, onNavegar }: Props) {
   const uid = useId().replace(/[:]/g, '');
-  const anchoSeguro = Math.min(Math.max(ancho, 290), 460);
-  const ladoEsfera = Math.min(anchoSeguro * 0.72, 250);
   const [nodoActivo, setNodoActivo] = useState<string>('mando');
-
-  const giroPrincipal = useRef(new Animated.Value(0)).current;
-  const giroInverso = useRef(new Animated.Value(0)).current;
-  const pulsoNucleo = useRef(new Animated.Value(0)).current;
-
-  useFocusEffect(
-    useCallback(() => {
-      const loop1 = Animated.loop(
-        Animated.timing(giroPrincipal, {
-          toValue: 1,
-          duration: 24000,
-          easing: Easing.linear,
-          useNativeDriver: true,
-        })
-      );
-      const loop2 = Animated.loop(
-        Animated.timing(giroInverso, {
-          toValue: 1,
-          duration: 17000,
-          easing: Easing.linear,
-          useNativeDriver: true,
-        })
-      );
-      const loopPulso = Animated.loop(
-        Animated.sequence([
-          Animated.timing(pulsoNucleo, {
-            toValue: 1,
-            duration: 1600,
-            easing: Easing.inOut(Easing.sin),
-            useNativeDriver: true,
-          }),
-          Animated.timing(pulsoNucleo, {
-            toValue: 0,
-            duration: 1600,
-            easing: Easing.inOut(Easing.sin),
-            useNativeDriver: true,
-          }),
-        ])
-      );
-
-      const iniciarTodos = () => {
-        loop1.start();
-        loop2.start();
-        loopPulso.start();
-      };
-      const detenerTodos = () => {
-        loop1.stop();
-        loop2.stop();
-        loopPulso.stop();
-      };
-
-      iniciarTodos();
-      const sub = AppState.addEventListener('change', (next) => {
-        if (next === 'active') iniciarTodos();
-        else detenerTodos();
-      });
-
-      return () => {
-        sub.remove();
-        detenerTodos();
-      };
-    }, [giroPrincipal, giroInverso, pulsoNucleo])
-  );
-
-  const rotacion1 = giroPrincipal.interpolate({
-    inputRange: [0, 1],
-    outputRange: ['0deg', '360deg'],
-  });
-  const rotacion2 = giroInverso.interpolate({
-    inputRange: [0, 1],
-    outputRange: ['360deg', '0deg'],
-  });
-  const escalaNucleo = pulsoNucleo.interpolate({
-    inputRange: [0, 1],
-    outputRange: [0.96, 1.05],
-  });
 
   const colorResonancia =
     NODOS_SUPERNOVA.find((n) => n.id === nodoActivo)?.color ?? '#A3E635';
@@ -197,54 +55,50 @@ export function HeroOrbital({ ancho, puntajePhva, onNavegar }: Props) {
   const nodoCentralInf = NODOS_SUPERNOVA[4];
 
   return (
-    <View style={[styles.marco, { width: anchoSeguro }]}>
-      {/* Cabecera de telemetría del visor 3D */}
-      <View style={styles.visorHeader}>
-        <View style={styles.visorIndicadorFila}>
-          <View style={[styles.visorDot, { backgroundColor: colorResonancia }]} />
-          <Text style={styles.visorTitulo}>NÚCLEO SUPERNOVA 3D · INTERACTIVO</Text>
-        </View>
-        <Text style={[styles.visorSub, { color: colorResonancia }]}>
+    <div className="mx-auto flex w-full max-w-[460px] flex-col gap-2 rounded-[20px] border border-[#A3E635]/25 bg-[#060F0A]/80 p-3 backdrop-blur-sm">
+      {/* Cabecera de telemetría */}
+      <div className="mb-0.5 flex items-center justify-between px-1">
+        <div className="flex items-center gap-1.5">
+          <span
+            className="h-[7px] w-[7px] rounded-full"
+            style={{ backgroundColor: colorResonancia }}
+          />
+          <span className="text-[9px] font-extrabold tracking-[0.9px] text-[#A7C4B5]">
+            NÚCLEO SUPERNOVA 3D · INTERACTIVO
+          </span>
+        </div>
+        <span className="text-[8.5px] font-black tracking-[0.8px]" style={{ color: colorResonancia }}>
           TOCA UN NODO
-        </Text>
-      </View>
+        </span>
+      </div>
 
-      {/* Fila superior de botones satelitales del modelo 3D */}
-      <View style={styles.filaNodos}>
+      {/* Fila superior */}
+      <div className="grid grid-cols-2 gap-2">
         {nodosSuperiores.map((nodo) => (
           <BotonSatelite3D
             key={nodo.id}
             nodo={nodo}
             activo={nodoActivo === nodo.id}
+            onHover={() => setNodoActivo(nodo.id)}
             onPress={() => activarYNavegar(nodo)}
           />
         ))}
-      </View>
+      </div>
 
-      {/* Escena central 3D procedural (Domo + Anillos + Cruz SST) */}
-      <View style={[styles.escenaCentro, { height: ladoEsfera * 0.92 }]}>
-        <Animated.View
-          pointerEvents="none"
-          style={[
-            styles.auraResonancia,
-            {
-              width: ladoEsfera * 0.86,
-              height: ladoEsfera * 0.86,
-              borderRadius: ladoEsfera * 0.43,
-              borderColor: `${colorResonancia}38`,
-              backgroundColor: `${colorResonancia}10`,
-              transform: [{ scale: escalaNucleo }],
-            },
-          ]}
+      {/* Escena central orbital */}
+      <div className="relative my-1 flex h-[220px] items-center justify-center">
+        <div
+          className="animate-core-pulse pointer-events-none absolute h-[206px] w-[206px] rounded-full border"
+          style={{
+            borderColor: `${colorResonancia}38`,
+            backgroundColor: `${colorResonancia}10`,
+          }}
         />
 
-        {/* Capa orbital exterior en rotación horaria */}
-        <Animated.View
-          pointerEvents="none"
-          style={[StyleSheet.absoluteFill, styles.centrado, { transform: [{ rotate: rotacion1 }] }]}
-        >
-          <Svg width={ladoEsfera} height={ladoEsfera} viewBox="0 0 280 280">
-            <Ellipse
+        {/* Anillos exteriores */}
+        <div className="animate-spin-slow pointer-events-none absolute inset-0 flex items-center justify-center">
+          <svg width="240" height="240" viewBox="0 0 280 280">
+            <ellipse
               cx="140"
               cy="140"
               rx="126"
@@ -256,7 +110,7 @@ export function HeroOrbital({ ancho, puntajePhva, onNavegar }: Props) {
               strokeDasharray="6 8"
               transform="rotate(-26 140 140)"
             />
-            <Ellipse
+            <ellipse
               cx="140"
               cy="140"
               rx="114"
@@ -267,20 +121,17 @@ export function HeroOrbital({ ancho, puntajePhva, onNavegar }: Props) {
               strokeWidth="1.3"
               transform="rotate(44 140 140)"
             />
-            <Circle cx="252" cy="96" r="6" fill="#A3E635" />
-            <Circle cx="252" cy="96" r="12" fill="#A3E635" opacity="0.2" />
-            <Circle cx="36" cy="182" r="5" fill="#2DD4BF" />
-            <Circle cx="36" cy="182" r="10" fill="#2DD4BF" opacity="0.2" />
-          </Svg>
-        </Animated.View>
+            <circle cx="252" cy="96" r="6" fill="#A3E635" />
+            <circle cx="252" cy="96" r="12" fill="#A3E635" opacity="0.2" />
+            <circle cx="36" cy="182" r="5" fill="#2DD4BF" />
+            <circle cx="36" cy="182" r="10" fill="#2DD4BF" opacity="0.2" />
+          </svg>
+        </div>
 
-        {/* Capa orbital interior en contrarrotación */}
-        <Animated.View
-          pointerEvents="none"
-          style={[StyleSheet.absoluteFill, styles.centrado, { transform: [{ rotate: rotacion2 }] }]}
-        >
-          <Svg width={ladoEsfera} height={ladoEsfera} viewBox="0 0 280 280">
-            <Ellipse
+        {/* Anillos interiores */}
+        <div className="animate-spin-reverse pointer-events-none absolute inset-0 flex items-center justify-center">
+          <svg width="240" height="240" viewBox="0 0 280 280">
+            <ellipse
               cx="140"
               cy="140"
               rx="94"
@@ -292,7 +143,7 @@ export function HeroOrbital({ ancho, puntajePhva, onNavegar }: Props) {
               strokeDasharray="3 6"
               transform="rotate(-68 140 140)"
             />
-            <Circle
+            <circle
               cx="140"
               cy="140"
               r="76"
@@ -302,315 +153,125 @@ export function HeroOrbital({ ancho, puntajePhva, onNavegar }: Props) {
               strokeWidth="1"
               strokeDasharray="2 5"
             />
-            <Circle cx="184" cy="214" r="4.5" fill="#F59E0B" />
-            <Circle cx="94" cy="68" r="4" fill="#38BDF8" />
-          </Svg>
-        </Animated.View>
+            <circle cx="184" cy="214" r="4.5" fill="#F59E0B" />
+            <circle cx="94" cy="68" r="4" fill="#38BDF8" />
+          </svg>
+        </div>
 
-        {/* Núcleo táctil 3D interactivo: esfera de cristal + cruz luminosa SST */}
-        <Pressable
-          onPress={() => onNavegar('/panel')}
-          accessibilityRole="button"
-          accessibilityLabel="Abrir Centro de Mando desde el núcleo 3D"
-          style={({ pressed }) => [
-            styles.nucleoBoton,
-            pressed && { transform: [{ scale: 0.94 }] },
-          ]}
+        {/* Núcleo táctil */}
+        <button
+          type="button"
+          onClick={() => onNavegar('/panel')}
+          aria-label="Abrir Centro de Mando desde el núcleo 3D"
+          className="animate-core-pulse relative flex h-[128px] w-[128px] cursor-pointer items-center justify-center rounded-full transition active:scale-95"
         >
-          <Animated.View style={{ transform: [{ scale: escalaNucleo }] }}>
-            <Svg width={128} height={128} viewBox="0 0 128 128">
-              <Defs>
-                <RadialGradient id={gradNucleo} cx="50%" cy="50%" r="50%">
-                  <Stop offset="0%" stopColor={colorResonancia} stopOpacity="0.55" />
-                  <Stop offset="65%" stopColor="#22C55E" stopOpacity="0.16" />
-                  <Stop offset="100%" stopColor="#040906" stopOpacity="0" />
-                </RadialGradient>
-                <RadialGradient id={gradEsfera} cx="36%" cy="30%" r="65%">
-                  <Stop offset="0%" stopColor="#193826" stopOpacity="0.98" />
-                  <Stop offset="55%" stopColor="#091910" stopOpacity="0.98" />
-                  <Stop offset="100%" stopColor="#030805" stopOpacity="1" />
-                </RadialGradient>
-                <RadialGradient id={gradDomo} cx="32%" cy="24%" r="50%">
-                  <Stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.32" />
-                  <Stop offset="100%" stopColor="#FFFFFF" stopOpacity="0" />
-                </RadialGradient>
-              </Defs>
+          <svg width="128" height="128" viewBox="0 0 128 128">
+            <defs>
+              <radialGradient id={gradNucleo} cx="50%" cy="50%" r="50%">
+                <stop offset="0%" stopColor={colorResonancia} stopOpacity="0.55" />
+                <stop offset="65%" stopColor="#22C55E" stopOpacity="0.16" />
+                <stop offset="100%" stopColor="#040906" stopOpacity="0" />
+              </radialGradient>
+              <radialGradient id={gradEsfera} cx="36%" cy="30%" r="65%">
+                <stop offset="0%" stopColor="#193826" stopOpacity="0.98" />
+                <stop offset="55%" stopColor="#091910" stopOpacity="0.98" />
+                <stop offset="100%" stopColor="#030805" stopOpacity="1" />
+              </radialGradient>
+              <radialGradient id={gradDomo} cx="32%" cy="24%" r="50%">
+                <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.32" />
+                <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0" />
+              </radialGradient>
+            </defs>
 
-              <Circle cx="64" cy="64" r="60" fill={`url(#${gradNucleo})`} />
-              <Circle
-                cx="64"
-                cy="64"
-                r="44"
-                fill={`url(#${gradEsfera})`}
-                stroke={colorResonancia}
-                strokeWidth="2"
-              />
-              <Circle
-                cx="64"
-                cy="64"
-                r="37"
-                fill="none"
-                stroke="#2DD4BF"
-                strokeOpacity="0.38"
-                strokeWidth="1"
-              />
+            <circle cx="64" cy="64" r="60" fill={`url(#${gradNucleo})`} />
+            <circle cx="64" cy="64" r="44" fill={`url(#${gradEsfera})`} stroke={colorResonancia} strokeWidth="2" />
+            <circle cx="64" cy="64" r="37" fill="none" stroke="#2DD4BF" strokeOpacity="0.38" strokeWidth="1" />
+            <g opacity="0.22">
+              <rect x="47" y="57" width="34" height="14" rx="4" fill={colorResonancia} />
+              <rect x="57" y="47" width="14" height="34" rx="4" fill={colorResonancia} />
+            </g>
+            <path d="M 36 46 A 32 32 0 0 1 88 42" fill="none" stroke={`url(#${gradDomo})`} strokeWidth="4" strokeLinecap="round" />
+          </svg>
+          <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
+            <span className="font-mono text-[22px] font-black leading-none text-[#F4FFE6]">
+              {puntajePhva != null ? `${Math.round(puntajePhva)}%` : 'SST'}
+            </span>
+            <span
+              className="mt-0.5 text-[8px] font-black tracking-[1.4px]"
+              style={{ color: colorResonancia }}
+            >
+              PHVA LIVE
+            </span>
+          </div>
+        </button>
+      </div>
 
-              {/* Cruz volumétrica SST de Bienestar y Prevención */}
-              <G opacity="0.22">
-                <Rect x="47" y="57" width="34" height="14" rx="4" fill={colorResonancia} />
-                <Rect x="57" y="47" width="14" height="34" rx="4" fill={colorResonancia} />
-              </G>
-
-              {/* Brillo especular tipo domo de cristal */}
-              <Path
-                d="M 36 46 A 32 32 0 0 1 88 42"
-                fill="none"
-                stroke={`url(#${gradDomo})`}
-                strokeWidth="4"
-                strokeLinecap="round"
-              />
-            </Svg>
-
-            <View pointerEvents="none" style={styles.nucleoEtiquetaCapa}>
-              <Text style={styles.nucleoSigla}>
-                {puntajePhva != null ? `${Math.round(puntajePhva)}%` : 'SST'}
-              </Text>
-              <Text style={[styles.nucleoEstado, { color: colorResonancia }]}>
-                PHVA LIVE
-              </Text>
-            </View>
-          </Animated.View>
-        </Pressable>
-      </View>
-
-      {/* Fila inferior de botones satelitales + módulo central de Informe Ejecutivo */}
-      <View style={styles.filaNodos}>
+      {/* Fila inferior */}
+      <div className="grid grid-cols-2 gap-2">
         {nodosInferiores.map((nodo) => (
           <BotonSatelite3D
             key={nodo.id}
             nodo={nodo}
             activo={nodoActivo === nodo.id}
+            onHover={() => setNodoActivo(nodo.id)}
             onPress={() => activarYNavegar(nodo)}
           />
         ))}
-      </View>
+      </div>
 
-      <View style={styles.filaCentralInferior}>
-        <BotonSatelite3D
-          nodo={nodoCentralInf}
-          activo={nodoActivo === nodoCentralInf.id}
-          anchoCompleto
-          onPress={() => activarYNavegar(nodoCentralInf)}
-        />
-      </View>
-    </View>
+      <BotonSatelite3D
+        nodo={nodoCentralInf}
+        activo={nodoActivo === nodoCentralInf.id}
+        onHover={() => setNodoActivo(nodoCentralInf.id)}
+        onPress={() => activarYNavegar(nodoCentralInf)}
+      />
+    </div>
   );
 }
 
 function BotonSatelite3D({
   nodo,
   activo,
-  anchoCompleto = false,
+  onHover,
   onPress,
 }: {
   nodo: NodoOrbital;
   activo: boolean;
-  anchoCompleto?: boolean;
+  onHover: () => void;
   onPress: () => void;
 }) {
   const Icono = nodo.Icono;
-  const escala = useRef(new Animated.Value(1)).current;
-
-  const presionarIn = () => {
-    Animated.spring(escala, {
-      toValue: 0.95,
-      useNativeDriver: true,
-      speed: 40,
-      bounciness: 6,
-    }).start();
-  };
-
-  const presionarOut = () => {
-    Animated.spring(escala, {
-      toValue: 1,
-      useNativeDriver: true,
-      speed: 28,
-      bounciness: 8,
-    }).start();
-  };
-
   return (
-    <Animated.View
-      style={[
-        anchoCompleto ? styles.sateliteAncho : styles.sateliteMitad,
-        { transform: [{ scale: escala }] },
-      ]}
+    <button
+      type="button"
+      onClick={onPress}
+      onMouseEnter={onHover}
+      aria-label={`Abrir módulo ${nodo.titulo}`}
+      className="flex w-full cursor-pointer items-center gap-2 rounded-xl border px-2.5 py-2 text-left transition active:scale-95"
+      style={{
+        borderColor: activo ? nodo.color : `${nodo.color}55`,
+        backgroundColor: activo ? 'rgba(13, 33, 22, 0.94)' : 'rgba(7, 19, 13, 0.88)',
+        boxShadow: activo ? `0 2px 12px ${nodo.color}33` : 'none',
+      }}
     >
-      <Pressable
-        onPress={onPress}
-        onPressIn={presionarIn}
-        onPressOut={presionarOut}
-        accessibilityRole="button"
-        accessibilityLabel={`Abrir módulo ${nodo.titulo}`}
-        style={[
-          styles.sateliteBoton,
-          {
-            borderColor: activo ? nodo.color : `${nodo.color}55`,
-            backgroundColor: activo ? 'rgba(13, 33, 22, 0.94)' : 'rgba(7, 19, 13, 0.88)',
-            shadowColor: nodo.color,
-          },
-        ]}
+      <div
+        className="flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-[9px] border"
+        style={{
+          backgroundColor: `${nodo.color}1F`,
+          borderColor: `${nodo.color}66`,
+        }}
       >
-        <View
-          style={[
-            styles.sateliteIconoCaja,
-            {
-              backgroundColor: `${nodo.color}1F`,
-              borderColor: `${nodo.color}66`,
-            },
-          ]}
-        >
-          <Icono size={15} color={nodo.color} />
-        </View>
-        <View style={styles.sateliteTextos}>
-          <Text style={[styles.sateliteCodigo, { color: nodo.color }]} numberOfLines={1}>
-            {nodo.etiqueta}
-          </Text>
-          <Text style={styles.sateliteTitulo} numberOfLines={1}>
-            {nodo.titulo}
-          </Text>
-        </View>
-        <ArrowUpRight size={14} color={nodo.color} />
-      </Pressable>
-    </Animated.View>
+        <Icono size={15} color={nodo.color} />
+      </div>
+      <div className="min-w-0 flex-1">
+        <div className="truncate text-[8px] font-black tracking-[0.8px]" style={{ color: nodo.color }}>
+          {nodo.etiqueta}
+        </div>
+        <div className="truncate text-[11.5px] font-extrabold text-[#F2FFF7]">
+          {nodo.titulo}
+        </div>
+      </div>
+      <ArrowUpRight size={14} color={nodo.color} className="shrink-0" />
+    </button>
   );
 }
-
-const styles = StyleSheet.create({
-  marco: {
-    alignSelf: 'center',
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: 'rgba(163, 230, 53, 0.24)',
-    backgroundColor: 'rgba(6, 15, 10, 0.78)',
-    padding: 12,
-    gap: 8,
-  },
-  visorHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 4,
-    marginBottom: 2,
-  },
-  visorIndicadorFila: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  visorDot: {
-    width: 7,
-    height: 7,
-    borderRadius: 4,
-  },
-  visorTitulo: {
-    color: '#A7C4B5',
-    fontSize: 9,
-    fontWeight: '800',
-    letterSpacing: 0.9,
-  },
-  visorSub: {
-    fontSize: 8.5,
-    fontWeight: '900',
-    letterSpacing: 0.8,
-  },
-  escenaCentro: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginVertical: 2,
-  },
-  centrado: {
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  auraResonancia: {
-    position: 'absolute',
-    borderWidth: 1,
-  },
-  nucleoBoton: {
-    width: 128,
-    height: 128,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  nucleoEtiquetaCapa: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  nucleoSigla: {
-    color: '#F4FFE6',
-    fontSize: 22,
-    fontWeight: '900',
-    fontFamily: 'monospace',
-    letterSpacing: 0.5,
-  },
-  nucleoEstado: {
-    fontSize: 8,
-    fontWeight: '900',
-    letterSpacing: 1.4,
-    marginTop: 1,
-  },
-  filaNodos: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-  filaCentralInferior: {
-    flexDirection: 'row',
-  },
-  sateliteMitad: {
-    flex: 1,
-  },
-  sateliteAncho: {
-    flex: 1,
-  },
-  sateliteBoton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingHorizontal: 10,
-    paddingVertical: 9,
-    borderRadius: 12,
-    borderWidth: 1.2,
-    shadowOpacity: 0.25,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 2 },
-    elevation: 4,
-  },
-  sateliteIconoCaja: {
-    width: 30,
-    height: 30,
-    borderRadius: 9,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  sateliteTextos: {
-    flex: 1,
-    minWidth: 0,
-  },
-  sateliteCodigo: {
-    fontSize: 8,
-    fontWeight: '900',
-    letterSpacing: 0.8,
-  },
-  sateliteTitulo: {
-    color: '#F2FFF7',
-    fontSize: 11.5,
-    fontWeight: '800',
-  },
-});

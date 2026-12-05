@@ -1,11 +1,13 @@
-// Hook de control de F5 Ghost 3D (Modo Infinito + Garaje + Cyber-Radio + Near-Miss + Turbo + Ranking).
+// Hook de control de F5 Ghost 3D:
+// Incluye motor de audio procedural, ráfagas de partículas, textos flotantes,
+// sacudida de cámara y navegación directa por carril.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AppState } from 'react-native';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useHaptics } from '@/composables/useHaptics';
 import { useSstStore } from '@/stores/useSstStore';
+import { almacenamientoWeb } from '@/storage/sstStorage';
 import { calcularBonosSst } from '@/utils/gamificacionSst';
+import { soundEngine } from '@/game/soundEngine';
 import {
   activarTurbo,
   aplicarRespuestaBienestar,
@@ -27,6 +29,7 @@ import {
   type PreguntaBienestar,
   type RespuestaBienestar,
 } from '@/data/bienestarJuego';
+import type { PulsoParticula } from './PistaNeon';
 
 export type FaseUI = 'menu' | 'jugando' | 'pausa' | 'pregunta' | 'resultado';
 
@@ -48,6 +51,13 @@ export interface ResultadoCarrera {
   posicionRanking: number | null;
 }
 
+export interface TextoFlotante {
+  id: number;
+  texto: string;
+  color: string;
+  carril: number;
+}
+
 const CLAVE_RECORD = 'sisgesst:f5-ghost:record:v1';
 const CLAVE_RANKING = 'sisgesst:f5-ghost:ranking:v1';
 const CLAVE_GARAJE = 'sisgesst:f5-ghost:moto:v1';
@@ -66,8 +76,12 @@ export function useCarrera() {
   const [fase, setFase] = useState<FaseUI>('menu');
   const [motoId, setMotoId] = useState<MotoId>('specter');
   const [emisoraId, setEmisoraId] = useState<EmisoraRadioId>('synthwave');
+  const [silenciado, setSilenciado] = useState(false);
   const [cuenta, setCuenta] = useState(0);
   const [aviso, setAviso] = useState<{ texto: string; color: string } | null>(null);
+  const [flotantes, setFlotantes] = useState<TextoFlotante[]>([]);
+  const [pulsoParticula, setPulsoParticula] = useState<PulsoParticula | null>(null);
+  const [sacudida, setSacudida] = useState(0);
   const [resultado, setResultado] = useState<ResultadoCarrera | null>(null);
   const [record, setRecord] = useState<number | null>(null);
   const [ranking, setRanking] = useState<EntradaRanking[]>([]);
@@ -80,6 +94,7 @@ export function useCarrera() {
   const [, setTick] = useState(0);
 
   const motoRef = useRef<MotoId>('specter');
+  const emisoraRef = useRef<EmisoraRadioId>('synthwave');
   const estadoRef = useRef<EstadoCarrera>(crearEstadoCarrera('specter'));
   const faseRef = useRef<FaseUI>('menu');
   const cuentaRef = useRef(0);
@@ -95,6 +110,8 @@ export function useCarrera() {
   const respuestaActivaRef = useRef(false);
   const avisoTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const cuentaTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const sacudidaTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const idSecuenciaRef = useRef(1);
 
   useEffect(() => {
     faseRef.current = fase;
@@ -105,39 +122,62 @@ export function useCarrera() {
   }, [cuenta]);
 
   useEffect(() => {
-    Promise.all([
-      AsyncStorage.getItem(CLAVE_RECORD),
-      AsyncStorage.getItem(CLAVE_RANKING),
-      AsyncStorage.getItem(CLAVE_GARAJE),
-      AsyncStorage.getItem(CLAVE_RADIO),
-    ])
-      .then(([valorRecord, valorRanking, valorMoto, valorRadio]) => {
-        const lista: EntradaRanking[] = valorRanking ? JSON.parse(valorRanking) : [];
-        const rankingValido = Array.isArray(lista) ? lista.slice(0, 5) : [];
-        rankingRef.current = rankingValido;
-        setRanking(rankingValido);
+    emisoraRef.current = emisoraId;
+  }, [emisoraId]);
 
-        if (valorMoto && valorMoto in CATALOGO_MOTOS) {
-          const m = valorMoto as MotoId;
-          motoRef.current = m;
-          setMotoId(m);
-        }
+  useEffect(() => {
+    try {
+      const valorRecord = almacenamientoWeb.getItem(CLAVE_RECORD);
+      const valorRanking = almacenamientoWeb.getItem(CLAVE_RANKING);
+      const valorMoto = almacenamientoWeb.getItem(CLAVE_GARAJE);
+      const valorRadio = almacenamientoWeb.getItem(CLAVE_RADIO);
 
-        if (valorRadio && EMISORAS_RADIO.some((e) => e.id === valorRadio)) {
-          setEmisoraId(valorRadio as EmisoraRadioId);
-        }
+      const lista: EntradaRanking[] = valorRanking ? JSON.parse(valorRanking) : [];
+      const rankingValido = Array.isArray(lista) ? lista.slice(0, 5) : [];
+      rankingRef.current = rankingValido;
+      setRanking(rankingValido);
 
-        const numero = valorRecord ? Number(valorRecord) : 0;
-        const maxRanking = rankingValido[0]?.puntos ?? 0;
-        const seguro = Math.max(Number.isFinite(numero) ? numero : 0, maxRanking);
-        recordRef.current = seguro;
-        setRecord(seguro);
-      })
-      .catch(() => {
-        recordRef.current = 0;
-        setRecord(0);
-        setRanking([]);
-      });
+      if (valorMoto && valorMoto in CATALOGO_MOTOS) {
+        const m = valorMoto as MotoId;
+        motoRef.current = m;
+        setMotoId(m);
+      }
+
+      if (valorRadio && EMISORAS_RADIO.some((e) => e.id === valorRadio)) {
+        const r = valorRadio as EmisoraRadioId;
+        emisoraRef.current = r;
+        setEmisoraId(r);
+      }
+
+      const numero = valorRecord ? Number(valorRecord) : 0;
+      const maxRanking = rankingValido[0]?.puntos ?? 0;
+      const seguro = Math.max(Number.isFinite(numero) ? numero : 0, maxRanking);
+      recordRef.current = seguro;
+      setRecord(seguro);
+    } catch {
+      recordRef.current = 0;
+      setRecord(0);
+      setRanking([]);
+    }
+  }, []);
+
+  const emitirParticula = useCallback((tipo: PulsoParticula['tipo'], color: string) => {
+    setPulsoParticula({ id: idSecuenciaRef.current++, tipo, color });
+  }, []);
+
+  const lanzarFlotante = useCallback((texto: string, color: string) => {
+    const id = idSecuenciaRef.current++;
+    const carril = estadoRef.current.carrilVisual;
+    setFlotantes((prev) => [...prev.slice(-3), { id, texto, color, carril }]);
+    setTimeout(() => {
+      setFlotantes((prev) => prev.filter((item) => item.id !== id));
+    }, 820);
+  }, []);
+
+  const dispararSacudida = useCallback((intensidad: number) => {
+    setSacudida(intensidad);
+    if (sacudidaTimerRef.current) clearTimeout(sacudidaTimerRef.current);
+    sacudidaTimerRef.current = setTimeout(() => setSacudida(0), 280);
   }, []);
 
   const seleccionarMoto = useCallback(
@@ -145,31 +185,46 @@ export function useCarrera() {
       motoRef.current = nuevaMoto;
       setMotoId(nuevaMoto);
       ligero();
-      AsyncStorage.setItem(CLAVE_GARAJE, nuevaMoto).catch(() => {});
+      soundEngine.carril(1);
+      almacenamientoWeb.setItem(CLAVE_GARAJE, nuevaMoto);
     },
     [ligero]
   );
 
   const alternarEmisora = useCallback(() => {
+    soundEngine.desbloquear();
     setEmisoraId((actual) => {
       const idx = EMISORAS_RADIO.findIndex((e) => e.id === actual);
       const siguiente = EMISORAS_RADIO[(idx + 1) % EMISORAS_RADIO.length].id;
+      emisoraRef.current = siguiente;
       ligero();
-      AsyncStorage.setItem(CLAVE_RADIO, siguiente).catch(() => {});
+      almacenamientoWeb.setItem(CLAVE_RADIO, siguiente);
+      if (faseRef.current === 'jugando' && cuentaRef.current <= 0) {
+        soundEngine.iniciarRadio(siguiente);
+      }
       return siguiente;
     });
   }, [ligero]);
 
+  const alternarSonido = useCallback(() => {
+    const nuevoEstado = soundEngine.alternarSilencio();
+    setSilenciado(nuevoEstado);
+    if (!nuevoEstado && faseRef.current === 'jugando' && cuentaRef.current <= 0) {
+      soundEngine.iniciarRadio(emisoraRef.current);
+    }
+  }, []);
+
   const mostrarAviso = useCallback((texto: string, color: string) => {
     setAviso({ texto, color });
     if (avisoTimerRef.current) clearTimeout(avisoTimerRef.current);
-    avisoTimerRef.current = setTimeout(() => setAviso(null), 900);
+    avisoTimerRef.current = setTimeout(() => setAviso(null), 950);
   }, []);
 
   const detenerLoop = useCallback(() => {
     if (rafRef.current != null) cancelAnimationFrame(rafRef.current);
     rafRef.current = null;
     activoRef.current = false;
+    soundEngine.detenerRadio();
   }, []);
 
   const abrirPregunta = useCallback(
@@ -201,7 +256,7 @@ export function useCarrera() {
       if (nuevoRecord) {
         recordRef.current = desglose.total;
         setRecord(desglose.total);
-        AsyncStorage.setItem(CLAVE_RECORD, String(desglose.total)).catch(() => {});
+        almacenamientoWeb.setItem(CLAVE_RECORD, String(desglose.total));
       }
 
       const nuevaEntrada: EntradaRanking = {
@@ -222,7 +277,7 @@ export function useCarrera() {
 
       rankingRef.current = actualizado;
       setRanking(actualizado);
-      AsyncStorage.setItem(CLAVE_RANKING, JSON.stringify(actualizado)).catch(() => {});
+      almacenamientoWeb.setItem(CLAVE_RANKING, JSON.stringify(actualizado));
 
       setResultado({
         motivo: estado.motivoFin ?? 'destruido',
@@ -273,16 +328,28 @@ export function useCarrera() {
             huboChoque = true;
             danoChoque += evento.dano;
             hapticError();
+            soundEngine.choque();
+            emitirParticula('choque', '#EF4444');
+            dispararSacudida(10);
             setGolpe((valor) => valor + 1);
-            mostrarAviso(`-${evento.dano} VIDA`, '#EF4444');
+            lanzarFlotante(`-${evento.dano} HP`, '#EF4444');
+            mostrarAviso(`IMPACTO -${evento.dano} HP`, '#EF4444');
             break;
           case 'celda':
             ligero();
-            mostrarAviso(`+${evento.puntos} TURBO`, '#22D3EE');
+            soundEngine.celda();
+            emitirParticula('celda', '#22D3EE');
+            lanzarFlotante(`+${evento.puntos} NITRO`, '#22D3EE');
             break;
           case 'recuperador':
             exito();
+            soundEngine.recuperador();
+            emitirParticula('recuperador', '#22C55E');
             setSaludPulso((v) => v + 1);
+            lanzarFlotante(
+              evento.escudoExtra ? '+1 ESCUDO' : `+${evento.curacion}% HP`,
+              '#22C55E'
+            );
             mostrarAviso(
               evento.escudoExtra
                 ? `+1 ESCUDO VITAL · +${evento.puntos}`
@@ -292,31 +359,44 @@ export function useCarrera() {
             break;
           case 'cambioFase':
             medio();
+            soundEngine.cambioFase();
+            emitirParticula('turbo', evento.fase.color);
             mostrarAviso(
-              `${evento.fase.codigo} · ${evento.fase.nombre.toUpperCase()}`,
+              `FASE ${evento.fase.numero} · ${evento.fase.nombre.toUpperCase()}`,
               evento.fase.color
             );
             break;
           case 'rampa':
             medio();
-            mostrarAviso(`IMPULSO +${evento.puntos}`, '#A3E635');
+            soundEngine.rampa();
+            emitirParticula('salto', '#A3E635');
+            lanzarFlotante(`IMPULSO +${evento.puntos}`, '#A3E635');
             break;
           case 'salto':
             exito();
-            mostrarAviso(`SALTO LIMPIO +${evento.puntos}`, '#F59E0B');
+            soundEngine.celda();
+            emitirParticula('salto', '#F59E0B');
+            lanzarFlotante(`SALTO +${evento.puntos}`, '#F59E0B');
             break;
           case 'aterrizaje':
             ligero();
             break;
           case 'roce':
             medio();
+            soundEngine.roce(evento.multiplicador);
+            emitirParticula('roce', '#E879F9');
             setRocePulso((v) => v + 1);
+            lanzarFlotante(`NEAR-MISS x${evento.multiplicador}`, '#E879F9');
             mostrarAviso(`NEAR-MISS x${evento.multiplicador} · +TURBO`, '#E879F9');
             break;
           case 'escudoTurbo':
             exito();
+            soundEngine.escudo();
+            emitirParticula('turbo', '#A3E635');
+            dispararSacudida(5);
+            lanzarFlotante(evento.puntos > 0 ? `+${evento.puntos} OVERDRIVE` : 'ESCUDO OK', '#A3E635');
             mostrarAviso(
-              evento.puntos > 0 ? `OVERDRIVE +${evento.puntos}` : 'ESCUDO SST ABSORBIÓ EL IMPACTO',
+              evento.puntos > 0 ? `OVERDRIVE +${evento.puntos}` : 'ESCUDO ABSORBIÓ EL IMPACTO',
               '#A3E635'
             );
             break;
@@ -325,6 +405,7 @@ export function useCarrera() {
             break;
           case 'derrota':
             pesado();
+            soundEngine.choque();
             break;
         }
       }
@@ -340,7 +421,6 @@ export function useCarrera() {
         return;
       }
 
-      // Sincronización fluida a ~60 FPS
       acumuladoRef.current += dt;
       if (acumuladoRef.current >= 1 / 60) {
         acumuladoRef.current = 0;
@@ -352,9 +432,12 @@ export function useCarrera() {
     [
       abrirPregunta,
       detenerLoop,
+      dispararSacudida,
+      emitirParticula,
       exito,
       finalizar,
       hapticError,
+      lanzarFlotante,
       ligero,
       medio,
       mostrarAviso,
@@ -367,10 +450,12 @@ export function useCarrera() {
     activoRef.current = true;
     ultimoRef.current = 0;
     acumuladoRef.current = 0;
+    soundEngine.iniciarRadio(emisoraRef.current);
     rafRef.current = requestAnimationFrame(loop);
   }, [detenerLoop, loop]);
 
   const iniciar = useCallback(() => {
+    soundEngine.desbloquear();
     if (cuentaTimerRef.current) clearTimeout(cuentaTimerRef.current);
     detenerLoop();
     estadoRef.current = crearEstadoCarrera(motoRef.current, bonosRef.current);
@@ -380,6 +465,8 @@ export function useCarrera() {
     ultimaPreguntaRef.current = undefined;
     setResultado(null);
     setAviso(null);
+    setFlotantes([]);
+    setSacudida(0);
     setPregunta(null);
     setRespuesta(null);
     setDanoPregunta(0);
@@ -389,6 +476,7 @@ export function useCarrera() {
     setCuenta(3);
     setFase('jugando');
     setTick((valor) => valor + 1);
+    soundEngine.cuenta(3);
     medio();
   }, [detenerLoop, medio]);
 
@@ -398,13 +486,16 @@ export function useCarrera() {
     cuentaTimerRef.current = setTimeout(() => {
       if (cuenta === 1) {
         setCuenta(0);
+        soundEngine.cuenta(0);
         mostrarAviso('¡ACELERA!', '#A3E635');
         iniciarLoop();
       } else {
-        setCuenta(cuenta - 1);
+        const siguiente = cuenta - 1;
+        setCuenta(siguiente);
+        soundEngine.cuenta(siguiente);
         ligero();
       }
-    }, 700);
+    }, 620);
 
     return () => {
       if (cuentaTimerRef.current) clearTimeout(cuentaTimerRef.current);
@@ -426,8 +517,13 @@ export function useCarrera() {
       const recompensa = aplicarRespuestaBienestar(estadoRef.current, correcta);
       setRespuesta({ indice, correcta, ...recompensa });
       setTick((valor) => valor + 1);
-      if (correcta) exito();
-      else advertencia();
+      if (correcta) {
+        exito();
+        soundEngine.recuperador();
+      } else {
+        advertencia();
+        soundEngine.choque();
+      }
     },
     [advertencia, exito, pregunta, respuesta]
   );
@@ -458,6 +554,8 @@ export function useCarrera() {
     respuestaActivaRef.current = false;
     setCuenta(0);
     setAviso(null);
+    setFlotantes([]);
+    setSacudida(0);
     setResultado(null);
     setPregunta(null);
     setRespuesta(null);
@@ -471,6 +569,7 @@ export function useCarrera() {
       if (faseRef.current !== 'jugando' || cuentaRef.current > 0) return;
       if (moverCarril(estadoRef.current, direccion)) {
         ligero();
+        soundEngine.carril(direccion);
         setTick((valor) => valor + 1);
       }
     },
@@ -481,29 +580,35 @@ export function useCarrera() {
     if (faseRef.current !== 'jugando' || cuentaRef.current > 0) return;
     if (iniciarSalto(estadoRef.current)) {
       medio();
+      soundEngine.salto();
+      emitirParticula('salto', '#A3E635');
       setTick((valor) => valor + 1);
     }
-  }, [medio]);
+  }, [emitirParticula, medio]);
 
   const dispararTurbo = useCallback(() => {
     if (faseRef.current !== 'jugando' || cuentaRef.current > 0) return;
     if (activarTurbo(estadoRef.current)) {
       exito();
-      mostrarAviso('¡TURBO OVERDRIVE · ESCUDO ACTIVO!', '#A3E635');
+      soundEngine.turbo();
+      emitirParticula('turbo', '#A3E635');
+      lanzarFlotante('TURBO OVERDRIVE!', '#A3E635');
+      mostrarAviso('TURBO OVERDRIVE · INVENCIBLE', '#A3E635');
       setTick((valor) => valor + 1);
     } else {
       advertencia();
     }
-  }, [advertencia, exito, mostrarAviso]);
+  }, [advertencia, emitirParticula, exito, lanzarFlotante, mostrarAviso]);
 
   useEffect(() => {
-    const sub = AppState.addEventListener('change', (nextState) => {
-      if (nextState !== 'active' && faseRef.current === 'jugando') {
+    const manejarVisibilidad = () => {
+      if (document.hidden && faseRef.current === 'jugando') {
         detenerLoop();
         setFase('pausa');
       }
-    });
-    return () => sub.remove();
+    };
+    document.addEventListener('visibilitychange', manejarVisibilidad);
+    return () => document.removeEventListener('visibilitychange', manejarVisibilidad);
   }, [detenerLoop]);
 
   useEffect(
@@ -511,6 +616,7 @@ export function useCarrera() {
       detenerLoop();
       if (avisoTimerRef.current) clearTimeout(avisoTimerRef.current);
       if (cuentaTimerRef.current) clearTimeout(cuentaTimerRef.current);
+      if (sacudidaTimerRef.current) clearTimeout(sacudidaTimerRef.current);
     },
     [detenerLoop]
   );
@@ -519,9 +625,13 @@ export function useCarrera() {
     fase,
     motoId,
     emisoraId,
+    silenciado,
     cuenta,
     estado: estadoRef.current,
     aviso,
+    flotantes,
+    pulsoParticula,
+    sacudida,
     resultado,
     record,
     ranking,
@@ -535,6 +645,7 @@ export function useCarrera() {
     saludPulso,
     seleccionarMoto,
     alternarEmisora,
+    alternarSonido,
     iniciar,
     pausar,
     reanudar,

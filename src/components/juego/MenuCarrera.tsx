@@ -1,35 +1,26 @@
-// Cyber-Garage & Menú V3 de F5 Ghost 3D:
-// Previsualización sobre el puente metropolitano, comparativa visual de 4 estadísticas
-// (Velocidad, Agilidad, Blindaje y Recarga Turbo), badge de bonos SST, briefing de 4 fases y Top 5.
+// Cyber-Garage de F5 Ghost 3D:
+// Un único botón principal "Iniciar Carrera", vista previa animada sobre el puente con
+// horizontes por fase, selector de chasis con estadísticas tabulares y podio Top 5.
 
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-  useWindowDimensions,
-} from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { LinearGradient } from 'expo-linear-gradient';
-import {
-  Cpu,
   Flame,
-  Gauge,
   Heart,
   Play,
   Radio,
   Shield,
   Trophy,
-  Zap,
-} from 'lucide-react-native';
+  Volume2,
+  VolumeX,
+} from 'lucide-react';
 import {
+  CARRIL_CENTRO,
   CATALOGO_MOTOS,
   EMISORAS_RADIO,
   FASES_DIFICULTAD,
   type EmisoraRadioId,
   type MotoId,
+  type NumeroFase,
 } from '@/game/f5Ghost';
 import { formatearEntero } from '@/utils/formato';
 import { BarraSegmentadaHud } from '@/components/ui/BarraSegmentadaHud';
@@ -41,12 +32,14 @@ import type { BonosSst } from '@/utils/gamificacionSst';
 interface Props {
   motoId: MotoId;
   emisoraId: EmisoraRadioId;
+  silenciado: boolean;
   record: number | null;
   ranking: EntradaRanking[];
   puntosAcumulados: number;
   bonosSst: BonosSst;
   onSeleccionarMoto: (id: MotoId) => void;
   onAlternarRadio: () => void;
+  onAlternarSonido: () => void;
   onIniciar: () => void;
 }
 
@@ -61,241 +54,330 @@ const LISTA_FASES = [
 export function MenuCarrera({
   motoId,
   emisoraId,
+  silenciado,
   record,
   ranking,
   puntosAcumulados,
   bonosSst,
   onSeleccionarMoto,
   onAlternarRadio,
+  onAlternarSonido,
   onIniciar,
 }: Props) {
-  const { width } = useWindowDimensions();
-  const anchoMax = Math.min(width - 32, 540);
+  const previewRef = useRef<HTMLDivElement | null>(null);
+  const [anchoPreview, setAnchoPreview] = useState(520);
+  const [fasePreview, setFasePreview] = useState<NumeroFase>(1);
+  const [demoTiempo, setDemoTiempo] = useState(0);
+
+  useEffect(() => {
+    const el = previewRef.current;
+    if (!el) return;
+    const actualizar = () => {
+      const w = el.clientWidth;
+      if (w > 0) setAnchoPreview(w);
+    };
+    actualizar();
+    const ro = new ResizeObserver(actualizar);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  // Animación fluida en vivo del escaparate 2.5D dentro del garaje
+  useEffect(() => {
+    let rafId = 0;
+    let inicio = 0;
+    let ultimo = 0;
+    const paso = (ts: number) => {
+      if (!inicio) inicio = ts;
+      if (ts - ultimo >= 32) {
+        ultimo = ts;
+        setDemoTiempo((ts - inicio) / 1000);
+      }
+      rafId = requestAnimationFrame(paso);
+    };
+    rafId = requestAnimationFrame(paso);
+    return () => cancelAnimationFrame(rafId);
+  }, []);
+
   const motoBase = CATALOGO_MOTOS[motoId] ?? CATALOGO_MOTOS.specter;
   const motoActual = bonosSst.pinturaNeon
     ? { ...motoBase, colorPrimario: '#A3E635', colorSecundario: '#2DD4BF' }
     : motoBase;
   const emisora = EMISORAS_RADIO.find((e) => e.id === emisoraId) ?? EMISORAS_RADIO[0];
+  const infoFasePreview = FASES_DIFICULTAD[fasePreview];
+
+  const demoDistancia = demoTiempo * 26;
+  const demoInclinacion = Math.sin(demoTiempo * 1.4) * 5.5;
+  const demoCarril = CARRIL_CENTRO + Math.sin(demoTiempo * 0.7) * 0.35;
 
   const barrasGarage = [
-    { etiqueta: 'Velocidad Punta', valor: motoBase.stats.velocidad, color: '#A3E635' },
-    { etiqueta: 'Agilidad Lateral', valor: motoBase.stats.agilidad, color: '#22D3EE' },
-    { etiqueta: 'Blindaje Estructural', valor: motoBase.stats.blindaje, color: '#22C55E' },
+    { etiqueta: 'Velocidad punta', valor: motoBase.stats.velocidad, color: '#A3E635' },
+    { etiqueta: 'Agilidad lateral', valor: motoBase.stats.agilidad, color: '#22D3EE' },
+    { etiqueta: 'Blindaje estructural', valor: motoBase.stats.blindaje, color: '#22C55E' },
     {
-      etiqueta: 'Recarga Turbo',
+      etiqueta: 'Recarga de nitro',
       valor: Math.min(100, motoBase.stats.recargaTurbo + (bonosSst.nitroPlus ? 12 : 0)),
       color: '#E879F9',
     },
   ];
 
   return (
-    <SafeAreaView style={styles.root} edges={['top']}>
-      <ScrollView
-        contentContainerStyle={styles.contenido}
-        showsVerticalScrollIndicator={false}
-      >
-        <View style={[styles.topBar, { width: anchoMax }]}>
-          <View style={styles.chip}>
-            <Cpu size={13} color="#A3E635" />
-            <Text style={styles.chipTexto}>CYBER-GARAGE · MODO INFINITO V3</Text>
-          </View>
+    <div
+      className="h-full w-full flex-1 overflow-y-auto bg-[#040906] px-4 pb-12 pt-4 text-[#F2FFF7]"
+      style={{ flex: 1, height: '100%', overflowY: 'auto', WebkitOverflowScrolling: 'touch' }}
+    >
+      <div className="mx-auto flex w-full max-w-[600px] flex-col gap-5">
+        {/* Encabezado limpio sin sobrecarga de píldoras */}
+        <header className="flex items-end justify-between gap-4">
+          <div className="min-w-0">
+            <h1 className="text-[28px] font-black leading-tight tracking-tight text-[#F8FAFC]">
+              F5 Ghost 3D
+            </h1>
+            <p className="mt-0.5 text-xs font-medium text-[#88B59A]">
+              Autopista de 5 carriles · Lagos neón y fauna · 4 fases progresivas
+            </p>
+          </div>
 
-          <Pressable
-            onPress={onAlternarRadio}
-            style={[styles.radioChip, { borderColor: `${emisora.color}66` }]}
-            accessibilityRole="button"
-            accessibilityLabel="Cambiar emisora Cyber-Radio"
-          >
-            <Radio size={13} color={emisora.color} />
-            <Text style={[styles.radioTexto, { color: emisora.color }]}>
-              {emisora.nombre}
-            </Text>
-          </Pressable>
-        </View>
+          <div className="flex shrink-0 items-center gap-2">
+            <button
+              type="button"
+              onClick={onAlternarRadio}
+              aria-label="Cambiar emisora de radio"
+              className="inline-flex h-10 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg border border-white/10 bg-[#0A1610] px-3 text-xs font-semibold transition hover:border-white/25 active:scale-95"
+              style={{ color: emisora.color }}
+            >
+              <Radio size={14} color={emisora.color} />
+              <span>{emisora.nombre}</span>
+            </button>
 
-        <View style={{ width: anchoMax, marginBottom: 12 }}>
-          <Text style={styles.titulo}>F5 GHOST 3D</Text>
-          <Text style={styles.subtitulo}>
-            PUENTE METROPOLITANO · 4 FASES PROGRESIVAS · CERO LÁSERES
-          </Text>
-        </View>
+            <button
+              type="button"
+              onClick={onAlternarSonido}
+              aria-label={silenciado ? 'Activar audio' : 'Silenciar audio'}
+              className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-lg border border-white/10 bg-[#0A1610] text-[#CBD5E1] transition hover:border-white/25 active:scale-95"
+            >
+              {silenciado ? <VolumeX size={16} color="#94A3B8" /> : <Volume2 size={16} color="#A3E635" />}
+            </button>
+          </div>
+        </header>
 
-        {/* Escaparate 3D de la moto seleccionada */}
-        <View style={[styles.preview, { width: anchoMax }]}>
-          <PistaNeon
-            ancho={anchoMax}
-            alto={192}
-            distancia={38}
-            tiempo={3.2}
-            velocidad={motoActual.velocidadMax}
-            bpmRadio={emisora.bpm}
-          />
-          <View style={styles.previewMoto}>
-            <MotoGhost
-              ancho={114}
-              alto={100}
-              escala={0.96}
-              colorPrimario={motoActual.colorPrimario}
-              colorSecundario={motoActual.colorSecundario}
-              rpm={0.82}
+        {/* Escaparate animado en tiempo real + único botón principal de inicio */}
+        <section className="overflow-hidden rounded-2xl border border-white/10 bg-[#08130D]">
+          <div ref={previewRef} className="relative h-[272px] w-full overflow-hidden">
+            <PistaNeon
+              ancho={anchoPreview}
+              alto={272}
+              distancia={demoDistancia}
+              tiempo={demoTiempo}
+              velocidad={motoActual.velocidadMax}
+              bpmRadio={emisora.bpm}
+              faseDificultad={fasePreview}
+              carrilVisual={demoCarril}
+              compacto
             />
-          </View>
-          <View style={styles.previewBadge}>
-            <Text style={[styles.previewTexto, { color: motoActual.colorPrimario }]}>
-              {motoActual.nombre.toUpperCase()} · {Math.round(motoActual.velocidadMax * 7.2)} KM/H
-            </Text>
-          </View>
-        </View>
 
-        {/* Badge discreto de bono activo por cultura preventiva SST */}
-        <View
-          style={[
-            styles.badgeSst,
-            {
-              width: anchoMax,
-              borderColor:
-                bonosSst.creditos > 0 ? 'rgba(163, 230, 53, 0.5)' : 'rgba(136, 181, 154, 0.25)',
-            },
-          ]}
-        >
-          <Shield size={15} color={bonosSst.creditos > 0 ? '#A3E635' : '#6B8E7A'} />
-          <View style={{ flex: 1 }}>
-            <Text style={styles.badgeSstTitulo}>
-              Bono Cultura SST · {bonosSst.creditos} Créditos Overdrive
-            </Text>
-            <Text style={styles.badgeSstDetalle}>
-              {bonosSst.creditos === 0
-                ? 'Completa inspecciones, mitiga riesgos GTC-45 o sube Res. 0312 para activar sobrecargas.'
-                : [
-                    bonosSst.pinturaNeon ? 'Librea Matrix Neón' : null,
-                    bonosSst.nitroPlus ? 'Sobrecarga Nitro+' : null,
-                    bonosSst.escudosIniciales > 0
-                      ? `Escudo Inicial x${motoId === 'titan' ? 2 : 1}`
-                      : null,
-                  ]
-                    .filter(Boolean)
-                    .join(' · ') || 'Acumulando telemetría para el primer desbloqueo (30 cr).'}
-            </Text>
-          </View>
-        </View>
+            <div className="pointer-events-none absolute inset-x-0 bottom-3 flex justify-center">
+              <MotoGhost
+                ancho={126}
+                alto={110}
+                escala={0.98}
+                inclinacion={demoInclinacion}
+                colorPrimario={motoActual.colorPrimario}
+                colorSecundario={motoActual.colorSecundario}
+                rpm={0.86}
+                escudos={bonosSst.escudosIniciales}
+              />
+            </div>
 
-        {/* Tarjeta Cyber-Garage con comparativa visual de estadísticas */}
-        <View style={[styles.tarjeta, { width: anchoMax }]}>
-          <View style={styles.filaEntre}>
-            <Text style={styles.tarjetaTitulo}>SELECCIÓN DE CHASIS & TELEMETRÍA</Text>
-            <Gauge size={14} color={motoActual.colorPrimario} />
-          </View>
+            {/* Scrim superior sutil con telemetría limpia */}
+            <div
+              className="pointer-events-none absolute inset-x-0 top-0 flex items-center justify-between px-4 py-3"
+              style={{
+                background: 'linear-gradient(180deg, rgba(3,7,11,0.78) 0%, rgba(3,7,11,0) 100%)',
+              }}
+            >
+              <span className="font-mono text-xs font-bold tabular-nums" style={{ color: motoActual.colorPrimario }}>
+                {motoActual.nombre} · {Math.round(motoActual.velocidadMax * 7.2)} km/h
+              </span>
+              <span className="font-mono text-[11px] font-semibold" style={{ color: infoFasePreview.color }}>
+                {infoFasePreview.nombre}
+              </span>
+            </div>
+          </div>
 
-          <View style={styles.motosFila}>
-            {LISTA_MOTOS.map((m) => {
-              const activa = m.id === motoId;
+          <div className="flex flex-col gap-4 p-4">
+            {/* Selector de chasis de 3 motos */}
+            <div className="grid grid-cols-3 gap-2">
+              {LISTA_MOTOS.map((m) => {
+                const activa = m.id === motoId;
+                return (
+                  <button
+                    type="button"
+                    key={m.id}
+                    onClick={() => onSeleccionarMoto(m.id)}
+                    className={`flex cursor-pointer flex-col items-start gap-0.5 rounded-xl border px-3 py-2.5 text-left transition active:scale-[0.98] ${
+                      activa
+                        ? 'bg-[#0E2117]'
+                        : 'border-white/10 bg-[#060E09] hover:border-white/20'
+                    }`}
+                    style={activa ? { borderColor: m.colorPrimario } : undefined}
+                  >
+                    <span className="truncate text-xs font-bold text-[#F8FAFC]">{m.nombre}</span>
+                    <span className="font-mono text-[11px] tabular-nums text-[#88B59A]">
+                      {m.vidaMaxima} HP · {Math.round(m.velocidadMax * 7.2)} km/h
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Estadísticas del chasis seleccionado */}
+            <div className="grid grid-cols-2 gap-x-5 gap-y-2.5">
+              {barrasGarage.map((stat) => (
+                <div key={stat.etiqueta} className="flex flex-col gap-1">
+                  <div className="flex items-center justify-between text-[11px]">
+                    <span className="font-medium text-[#A7C4B5]">{stat.etiqueta}</span>
+                    <span className="font-mono font-bold tabular-nums" style={{ color: stat.color }}>
+                      {stat.valor}
+                    </span>
+                  </div>
+                  <BarraSegmentadaHud
+                    porcentaje={stat.valor}
+                    color={stat.color}
+                    segmentos={12}
+                    alto={5}
+                  />
+                </div>
+              ))}
+            </div>
+
+            {/* ÚNICO botón principal para iniciar el juego */}
+            <button
+              type="button"
+              onClick={onIniciar}
+              aria-label="Iniciar carrera"
+              className="flex h-12 w-full cursor-pointer items-center justify-center gap-2.5 rounded-xl text-sm font-black tracking-wide text-[#041008] shadow-lg shadow-[#22C55E]/20 transition hover:brightness-105 active:scale-[0.98]"
+              style={{
+                background: 'linear-gradient(135deg, #BEF264 0%, #22C55E 55%, #2DD4BF 100%)',
+              }}
+            >
+              <Play size={18} color="#041008" fill="#041008" />
+              <span>Iniciar Carrera</span>
+            </button>
+          </div>
+        </section>
+
+        {/* Métricas clave y Bono Cultura SST */}
+        <section className="grid grid-cols-3 divide-x divide-white/10 rounded-xl border border-white/10 bg-[#08130D] py-3 text-center">
+          <div className="px-2">
+            <div className="font-mono text-lg font-black tabular-nums text-[#F8FAFC]">
+              {record == null || record === 0 ? '—' : formatearEntero(record)}
+            </div>
+            <div className="mt-0.5 text-[11px] font-medium text-[#88B59A]">Mejor marca</div>
+          </div>
+          <div className="px-2">
+            <div className="font-mono text-lg font-black tabular-nums text-[#22D3EE]">
+              {formatearEntero(puntosAcumulados)}
+            </div>
+            <div className="mt-0.5 text-[11px] font-medium text-[#88B59A]">Puntos SST</div>
+          </div>
+          <div className="px-2">
+            <div className="font-mono text-lg font-black tabular-nums text-[#A3E635]">
+              {bonosSst.creditos}
+            </div>
+            <div className="mt-0.5 text-[11px] font-medium text-[#88B59A]">Créditos SST</div>
+          </div>
+        </section>
+
+        {bonosSst.creditos > 0 && (
+          <div className="flex items-center gap-3 rounded-xl border border-[#A3E635]/30 bg-[#0A1A11] px-4 py-3 text-xs text-[#CCE8DC]">
+            <Shield size={16} color="#A3E635" className="shrink-0" />
+            <span>
+              Bonos activos:{' '}
+              <strong className="font-semibold text-[#ECFCCB]">
+                {[
+                  bonosSst.pinturaNeon ? 'Librea Matrix Neón' : null,
+                  bonosSst.nitroPlus ? 'Sobrecarga Nitro+' : null,
+                  bonosSst.escudosIniciales > 0
+                    ? `Escudo inicial x${motoId === 'titan' ? 2 : 1}`
+                    : null,
+                ]
+                  .filter(Boolean)
+                  .join(' · ') || 'Acumulando para el primer desbloqueo (30 créditos)'}
+              </strong>
+            </span>
+          </div>
+        )}
+
+        {/* Selector interactivo de horizontes por fase */}
+        <section className="flex flex-col gap-2.5">
+          <div className="flex items-baseline justify-between">
+            <h2 className="text-sm font-bold text-[#F8FAFC]">Fases y escenarios del puente</h2>
+            <span className="text-[11px] text-[#88B59A]">Toca una fase para previsualizar</span>
+          </div>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {LISTA_FASES.map((f) => {
+              const seleccionada = fasePreview === f.numero;
               return (
-                <Pressable
-                  key={m.id}
-                  onPress={() => onSeleccionarMoto(m.id)}
-                  style={[
-                    styles.motoCard,
-                    {
-                      borderColor: activa ? m.colorPrimario : 'rgba(136, 181, 154, 0.22)',
-                      backgroundColor: activa ? `${m.colorPrimario}16` : '#050C09',
-                    },
-                  ]}
+                <button
+                  type="button"
+                  key={f.numero}
+                  onClick={() => setFasePreview(f.numero)}
+                  className={`flex cursor-pointer flex-col items-start gap-0.5 rounded-xl border px-3 py-2.5 text-left transition active:scale-[0.98] ${
+                    seleccionada ? 'bg-[#0D1E15]' : 'border-white/10 bg-[#07110C] hover:border-white/20'
+                  }`}
+                  style={seleccionada ? { borderColor: f.color } : undefined}
                 >
-                  <View style={[styles.motoDot, { backgroundColor: m.colorPrimario }]} />
-                  <Text style={styles.motoNombre} numberOfLines={1}>
-                    {m.nombre}
-                  </Text>
-                  <Text style={styles.motoSub}>{m.vidaMaxima} HP</Text>
-                </Pressable>
+                  <span className="font-mono text-[10px] font-bold" style={{ color: f.color }}>
+                    Fase {f.numero}
+                  </span>
+                  <span className="truncate text-xs font-semibold text-[#E2F1E8]">{f.nombre}</span>
+                </button>
               );
             })}
-          </View>
+          </div>
+        </section>
 
-          <Text style={styles.motoRol}>{motoActual.rol}</Text>
+        {/* Controles y mecánicas clave */}
+        <section className="flex flex-col gap-2.5 rounded-xl border border-white/10 bg-[#08130D] p-4 text-xs text-[#9EC5B0]">
+          <h2 className="text-sm font-bold text-[#F8FAFC]">Controles y tácticas</h2>
+          <p className="leading-relaxed">
+            <strong className="font-semibold text-[#F8FAFC]">Teclado:</strong> ←/→ o A/D para cambiar de carril · ↑/W/Espacio para saltar barreras · ↓/Shift para Turbo Overdrive · P/Esc para pausa. También puedes tocar el lado izquierdo o derecho de la pista o deslizar el dedo.
+          </p>
+          <div className="flex flex-col gap-1.5 pt-1">
+            <div className="flex items-start gap-2">
+              <Heart size={14} color="#22C55E" className="mt-0.5 shrink-0" />
+              <span>
+                <strong className="font-semibold text-[#E2F1E8]">Núcleo Recuperador:</strong> restaura +30 % de integridad o añade +1 escudo al 100 %.
+              </span>
+            </div>
+            <div className="flex items-start gap-2">
+              <Flame size={14} color="#E879F9" className="mt-0.5 shrink-0" />
+              <span>
+                <strong className="font-semibold text-[#E2F1E8]">5 Obstáculos progresivos:</strong> supera Barreras saltables, Contenedores, Drones con aviso ámbar, Torretas de Plasma y Camiones Convoy que escalan en densidad con cada fase.
+              </span>
+            </div>
+          </div>
+        </section>
 
-          <View style={{ gap: 8, marginTop: 2 }}>
-            {barrasGarage.map((stat) => (
-              <View key={stat.etiqueta} style={{ gap: 4 }}>
-                <View style={styles.filaEntre}>
-                  <Text style={styles.statEtiqueta}>{stat.etiqueta}</Text>
-                  <Text style={[styles.statValor, { color: stat.color }]}>{stat.valor}/100</Text>
-                </View>
-                <BarraSegmentadaHud
-                  porcentaje={stat.valor}
-                  color={stat.color}
-                  segmentos={14}
-                  alto={6}
-                />
-              </View>
-            ))}
-          </View>
-        </View>
-
-        {/* Briefing de Progresión en 4 Fases + Recuperador Vital */}
-        <View style={[styles.tarjeta, { width: anchoMax }]}>
-          <Text style={styles.tarjetaTitulo}>PROTOCOLO DE TRÁFICO & NÚCLEO VITAL</Text>
-          <View style={styles.fasesGrid}>
-            {LISTA_FASES.map((f) => (
-              <View key={f.numero} style={[styles.faseBox, { borderColor: `${f.color}44` }]}>
-                <Text style={[styles.faseCodigo, { color: f.color }]}>{f.codigo}</Text>
-                <Text style={styles.faseNombre}>{f.nombre}</Text>
-              </View>
-            ))}
-          </View>
-
-          <View style={styles.itemVitalFila}>
-            <Heart size={16} color="#22C55E" fill="#22C55E" />
-            <Text style={styles.itemVitalTexto}>
-              <Text style={{ color: '#A3E635', fontWeight: '800' }}>Núcleo Recuperador: </Text>
-              restaura +30 % de integridad (o +1 escudo si estás al 100 %). Aparece más seguido bajo 65 % de vida.
-            </Text>
-          </View>
-          <View style={styles.itemVitalFila}>
-            <Flame size={16} color="#E879F9" />
-            <Text style={styles.itemVitalTexto}>
-              <Text style={{ color: '#F0ABFC', fontWeight: '800' }}>Drones Interceptores: </Text>
-              observa sus luces direccionales ámbar 0.8 s antes de cambiar de carril y encadena Near-Miss (x2..x5).
-            </Text>
-          </View>
-        </View>
-
-        {/* Récord y Puntos SST */}
-        <View style={[styles.recordFila, { width: anchoMax }]}>
-          <View style={styles.recordCaja}>
-            <Trophy size={17} color="#F59E0B" />
-            <Text style={styles.recordValor}>
-              {record == null ? '—' : formatearEntero(record)}
-            </Text>
-            <Text style={styles.recordEtiqueta}>MEJOR MARCA</Text>
-          </View>
-          <View style={styles.recordCaja}>
-            <Zap size={17} color="#22D3EE" />
-            <Text style={styles.recordValor}>{formatearEntero(puntosAcumulados)}</Text>
-            <Text style={styles.recordEtiqueta}>PUNTOS SST</Text>
-          </View>
-        </View>
-
-        {/* Ranking Top 5 */}
-        <View style={[styles.tarjeta, { width: anchoMax }]}>
-          <View style={styles.filaEntre}>
-            <Text style={styles.tarjetaTitulo}>RANKING TOP 5 · PILOTOS</Text>
-            <Trophy size={14} color="#F59E0B" />
-          </View>
+        {/* Podio Top 5 */}
+        <section className="flex flex-col gap-2 rounded-xl border border-white/10 bg-[#08130D] p-4">
+          <div className="flex items-center justify-between">
+            <h2 className="text-sm font-bold text-[#F8FAFC]">Podio Top 5</h2>
+            <Trophy size={15} color="#F59E0B" />
+          </div>
           {ranking.length === 0 ? (
-            <Text style={styles.sinRankingTexto}>
-              Sin registros aún. Inicia la carrera para marcar el primer récord en el puente metropolitano.
-            </Text>
+            <p className="text-xs text-[#88B59A]">
+              Aún no hay marcas registradas. Inicia tu primera carrera para inaugurar el podio.
+            </p>
           ) : (
-            ranking.map((item, idx) => (
-              <View
-                key={item.id}
-                style={[styles.rankingFila, idx < ranking.length - 1 && styles.rankingBorde]}
-              >
-                <View style={styles.rankingIzq}>
-                  <Text
-                    style={[
-                      styles.rankingPos,
-                      {
+            <div className="divide-y divide-white/10">
+              {ranking.map((item, idx) => (
+                <div key={item.id} className="flex items-center justify-between py-2">
+                  <div className="flex items-center gap-3">
+                    <span
+                      className="w-6 font-mono text-xs font-bold tabular-nums"
+                      style={{
                         color:
                           idx === 0
                             ? '#F59E0B'
@@ -304,200 +386,27 @@ export function MenuCarrera({
                               : idx === 2
                                 ? '#FB923C'
                                 : '#22D3EE',
-                      },
-                    ]}
-                  >
-                    #{idx + 1}
-                  </Text>
-                  <View>
-                    <Text style={styles.rankingPts}>{formatearEntero(item.puntos)} pts</Text>
-                    <Text style={styles.rankingDetalle}>
-                      {formatearEntero(item.distancia)} m · F{item.fase ?? 1}
-                      {item.moto ? ` · ${item.moto}` : ''}
-                    </Text>
-                  </View>
-                </View>
-                <Text style={styles.rankingFecha}>{item.fecha}</Text>
-              </View>
-            ))
+                      }}
+                    >
+                      #{idx + 1}
+                    </span>
+                    <div>
+                      <div className="font-mono text-sm font-bold tabular-nums text-[#F8FAFC]">
+                        {formatearEntero(item.puntos)} pts
+                      </div>
+                      <div className="text-[11px] text-[#88B59A]">
+                        {formatearEntero(item.distancia)} m · Fase {item.fase ?? 1}
+                        {item.moto ? ` · ${item.moto}` : ''}
+                      </div>
+                    </div>
+                  </div>
+                  <span className="text-[11px] text-[#6B8E7A]">{item.fecha}</span>
+                </div>
+              ))}
+            </div>
           )}
-        </View>
-
-        <Pressable
-          onPress={onIniciar}
-          accessibilityRole="button"
-          accessibilityLabel="Desplegar moto al puente"
-          style={({ pressed }) => [
-            styles.botonContenedor,
-            { width: anchoMax },
-            pressed && styles.botonPresionado,
-          ]}
-        >
-          <LinearGradient
-            colors={['#BEF264', '#22C55E', '#22D3EE']}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={styles.boton}
-          >
-            <Play size={20} color="#041008" fill="#041008" />
-            <Text style={styles.botonTexto}>DESPLEGAR AL PUENTE</Text>
-          </LinearGradient>
-        </Pressable>
-      </ScrollView>
-    </SafeAreaView>
+        </section>
+      </div>
+    </div>
   );
 }
-
-const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: '#040906' },
-  contenido: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 36, alignItems: 'center' },
-  topBar: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    flexWrap: 'wrap',
-    gap: 8,
-    marginBottom: 10,
-  },
-  chip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 9,
-    borderWidth: 1,
-    borderColor: 'rgba(163, 230, 53, 0.38)',
-    backgroundColor: 'rgba(11, 27, 18, 0.85)',
-  },
-  chipTexto: { color: '#BEF264', fontSize: 9, fontWeight: '800', letterSpacing: 0.7 },
-  radioChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 9,
-    borderWidth: 1,
-    backgroundColor: '#07120C',
-  },
-  radioTexto: { fontSize: 9.5, fontWeight: '800' },
-  titulo: { color: '#F8FAFC', fontSize: 30, fontWeight: '900', letterSpacing: 0.8 },
-  subtitulo: {
-    color: '#2DD4BF',
-    fontSize: 10,
-    fontWeight: '800',
-    letterSpacing: 1,
-    marginTop: 2,
-  },
-  preview: {
-    height: 192,
-    borderRadius: 16,
-    overflow: 'hidden',
-    borderWidth: 1,
-    borderColor: 'rgba(34, 197, 94, 0.38)',
-    marginBottom: 12,
-  },
-  previewMoto: { position: 'absolute', left: 0, right: 0, bottom: 8, alignItems: 'center' },
-  previewBadge: {
-    position: 'absolute',
-    top: 10,
-    left: 12,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 8,
-    backgroundColor: 'rgba(4, 10, 7, 0.86)',
-    borderWidth: 1,
-    borderColor: 'rgba(34, 211, 238, 0.38)',
-  },
-  previewTexto: { fontSize: 9.5, fontWeight: '900', letterSpacing: 0.5, fontFamily: 'monospace' },
-  badgeSst: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    padding: 12,
-    borderRadius: 14,
-    borderWidth: 1,
-    backgroundColor: '#09160F',
-    marginBottom: 12,
-  },
-  badgeSstTitulo: { color: '#ECFCCB', fontSize: 11.5, fontWeight: '900' },
-  badgeSstDetalle: { color: '#9EC5B0', fontSize: 10.5, lineHeight: 15, marginTop: 1 },
-  tarjeta: {
-    backgroundColor: '#09160F',
-    borderRadius: 16,
-    padding: 14,
-    borderWidth: 1,
-    borderColor: 'rgba(34, 197, 94, 0.25)',
-    gap: 10,
-    marginBottom: 12,
-  },
-  filaEntre: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  tarjetaTitulo: { color: '#2DD4BF', fontSize: 10, fontWeight: '900', letterSpacing: 0.9 },
-  motosFila: { flexDirection: 'row', gap: 8 },
-  motoCard: {
-    flex: 1,
-    borderRadius: 12,
-    borderWidth: 1.2,
-    paddingVertical: 10,
-    paddingHorizontal: 6,
-    alignItems: 'center',
-    gap: 3,
-  },
-  motoDot: { width: 9, height: 9, borderRadius: 5 },
-  motoNombre: { color: '#F8FAFC', fontSize: 11.5, fontWeight: '800' },
-  motoSub: { color: '#88B59A', fontSize: 9.5, fontFamily: 'monospace' },
-  motoRol: { color: '#CCE8DC', fontSize: 11, textAlign: 'center' },
-  statEtiqueta: { color: '#A7C4B5', fontSize: 10.5, fontWeight: '700' },
-  statValor: { fontSize: 10.5, fontWeight: '900', fontFamily: 'monospace' },
-  fasesGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  faseBox: {
-    width: '48%',
-    flexGrow: 1,
-    backgroundColor: '#050C08',
-    borderRadius: 10,
-    padding: 9,
-    borderWidth: 1,
-    gap: 2,
-  },
-  faseCodigo: { fontSize: 9, fontWeight: '900', fontFamily: 'monospace' },
-  faseNombre: { color: '#E2F1E8', fontSize: 11, fontWeight: '700' },
-  itemVitalFila: { flexDirection: 'row', alignItems: 'flex-start', gap: 9 },
-  itemVitalTexto: { flex: 1, color: '#9EC5B0', fontSize: 11, lineHeight: 15 },
-  recordFila: { flexDirection: 'row', gap: 10, marginBottom: 12 },
-  recordCaja: {
-    flex: 1,
-    backgroundColor: '#09160F',
-    borderRadius: 14,
-    paddingVertical: 12,
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: 'rgba(34, 197, 94, 0.24)',
-    gap: 3,
-  },
-  recordValor: { color: '#F8FAFC', fontSize: 19, fontWeight: '900', fontFamily: 'monospace' },
-  recordEtiqueta: { color: '#88B59A', fontSize: 9, fontWeight: '800', letterSpacing: 0.6 },
-  sinRankingTexto: { color: '#88B59A', fontSize: 11.5, lineHeight: 16 },
-  rankingFila: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: 8,
-  },
-  rankingBorde: { borderBottomWidth: 1, borderBottomColor: 'rgba(34, 197, 94, 0.14)' },
-  rankingIzq: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  rankingPos: { fontSize: 14, fontWeight: '900', width: 26, fontFamily: 'monospace' },
-  rankingPts: { color: '#F8FAFC', fontSize: 13.5, fontWeight: '800' },
-  rankingDetalle: { color: '#88B59A', fontSize: 10.5 },
-  rankingFecha: { color: '#6B8E7A', fontSize: 10.5 },
-  botonContenedor: { borderRadius: 14, overflow: 'hidden', borderWidth: 1, borderColor: '#D9F99D' },
-  botonPresionado: { opacity: 0.9, transform: [{ scale: 0.98 }] },
-  boton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 10,
-    paddingVertical: 15,
-  },
-  botonTexto: { color: '#041008', fontSize: 14, fontWeight: '900', letterSpacing: 0.7 },
-});

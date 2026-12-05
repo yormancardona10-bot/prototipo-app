@@ -1,9 +1,7 @@
-// Componentes HUD de telemetría de precisión para SISGESST Mobile:
-// Barra segmentada táctica (12 o 16 celdas) e indicador radial SVG de alto contraste.
+// Componentes HUD de telemetría de precisión para SISGESST:
+// Barra segmentada táctica e indicador radial SVG de alto contraste.
 
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
-import Svg, { Circle } from 'react-native-svg';
 
 interface BarraProps {
   porcentaje: number;
@@ -22,23 +20,21 @@ export function BarraSegmentadaHud({
   const activos = Math.round((seguro / 100) * segmentos);
 
   return (
-    <View style={[styles.filaSegmentos, { height: alto }]}>
+    <div className="flex w-full flex-row gap-[3px]" style={{ height: alto }}>
       {Array.from({ length: segmentos }, (_, idx) => {
         const encendido = idx < activos;
         return (
-          <View
+          <div
             key={idx}
-            style={[
-              styles.segmento,
-              {
-                backgroundColor: encendido ? color : 'rgba(136, 181, 154, 0.14)',
-                opacity: encendido ? 0.72 + (idx / segmentos) * 0.28 : 1,
-              },
-            ]}
+            className="flex-1 rounded-[2px] transition-all duration-200"
+            style={{
+              backgroundColor: encendido ? color : 'rgba(136, 181, 154, 0.14)',
+              opacity: encendido ? 0.72 + (idx / segmentos) * 0.28 : 1,
+            }}
           />
         );
       })}
-    </View>
+    </div>
   );
 }
 
@@ -62,9 +58,12 @@ export function IndicadorRadialHud({
   const dashOffset = circunferencia * (1 - valor / 100);
 
   return (
-    <View style={{ width: tamano, height: tamano, alignItems: 'center', justifyContent: 'center' }}>
-      <Svg width={tamano} height={tamano}>
-        <Circle
+    <div
+      className="relative flex shrink-0 items-center justify-center"
+      style={{ width: tamano, height: tamano }}
+    >
+      <svg width={tamano} height={tamano} className="-rotate-90">
+        <circle
           cx={tamano / 2}
           cy={tamano / 2}
           r={radio}
@@ -72,7 +71,7 @@ export function IndicadorRadialHud({
           strokeWidth={grosor}
           fill="none"
         />
-        <Circle
+        <circle
           cx={tamano / 2}
           cy={tamano / 2}
           r={radio}
@@ -82,48 +81,17 @@ export function IndicadorRadialHud({
           strokeDashoffset={dashOffset}
           strokeLinecap="round"
           fill="none"
-          rotation="-90"
-          origin={`${tamano / 2}, ${tamano / 2}`}
+          className="transition-all duration-300"
         />
-      </Svg>
-      <View pointerEvents="none" style={styles.centroRadial}>
-        <Text style={[styles.valorRadial, { color }]}>
+      </svg>
+      <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
+        <span className="font-mono text-[16px] font-black leading-none" style={{ color }}>
           {porcentaje == null ? '—' : `${Math.round(valor)}%`}
-        </Text>
-        <Text style={styles.subRadial}>{subtitulo}</Text>
-      </View>
-    </View>
+        </span>
+        <span className="mt-0.5 text-[7.5px] font-extrabold tracking-[0.7px] text-[#88B59A]">
+          {subtitulo}
+        </span>
+      </div>
+    </div>
   );
 }
-
-const styles = StyleSheet.create({
-  filaSegmentos: {
-    flexDirection: 'row',
-    gap: 3,
-    width: '100%',
-  },
-  segmento: {
-    flex: 1,
-    borderRadius: 2,
-  },
-  centroRadial: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  valorRadial: {
-    fontSize: 16,
-    fontWeight: '900',
-    fontFamily: 'monospace',
-  },
-  subRadial: {
-    color: '#88B59A',
-    fontSize: 7.5,
-    fontWeight: '800',
-    letterSpacing: 0.7,
-  },
-});

@@ -1,3 +1,4 @@
+import '../global.css';
 import { Slot } from 'expo-router';
 import { useEffect } from 'react';
 import * as SplashScreen from 'expo-splash-screen';

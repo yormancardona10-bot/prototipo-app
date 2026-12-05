@@ -1,13 +1,8 @@
-// Sistema de diseño reutilizable Cyber-Industrial Matrix para SISGESST Mobile:
-// - EncabezadoMatrix: navegación consistente con botón atrás con resorte, contexto cian y acción derecha.
-// - BotonResorteMatrix: botón táctil con física Animated.spring, borde hairline y háptica integrada.
-// - TarjetaHairlineMatrix: superficie oscura limpia (#09160F) con borde fino luminoso y acento opcional.
+// Sistema de diseño reutilizable Cyber-Industrial Matrix para SISGESST Web.
 
-import React, { useRef, type ReactNode } from 'react';
-import { Animated, Pressable, StyleSheet, Text, View, type ViewStyle } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
-import { router } from 'expo-router';
-import { ArrowLeft } from 'lucide-react-native';
+import React, { type ReactNode } from 'react';
+import { useRouter, type Href } from 'expo-router';
+import { ArrowLeft } from 'lucide-react';
 import { useHaptics } from '@/composables/useHaptics';
 
 interface EncabezadoProps {
@@ -24,43 +19,38 @@ export function EncabezadoMatrix({
   derecha,
 }: EncabezadoProps) {
   const { ligero } = useHaptics();
-  const escalaBack = useRef(new Animated.Value(1)).current;
+  const router = useRouter();
+
+  const volver = () => {
+    ligero();
+    if (router.canGoBack()) router.back();
+    else router.replace('/panel' as Href);
+  };
 
   return (
-    <View style={styles.header}>
+    <header className="flex w-full items-center gap-3">
       {mostrarVolver && (
-        <Animated.View style={{ transform: [{ scale: escalaBack }] }}>
-          <Pressable
-            onPress={() => {
-              ligero();
-              router.back();
-            }}
-            onPressIn={() =>
-              Animated.spring(escalaBack, { toValue: 0.92, useNativeDriver: true, speed: 50 }).start()
-            }
-            onPressOut={() =>
-              Animated.spring(escalaBack, { toValue: 1, useNativeDriver: true, speed: 30 }).start()
-            }
-            style={styles.backBtn}
-            accessibilityRole="button"
-            accessibilityLabel="Volver"
-          >
-            <ArrowLeft size={19} color="#A3E635" />
-          </Pressable>
-        </Animated.View>
+        <button
+          type="button"
+          onClick={volver}
+          aria-label="Volver"
+          className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-[#A3E635]/40 bg-[#09160F] transition active:scale-95 hover:border-[#A3E635]"
+        >
+          <ArrowLeft size={19} color="#A3E635" />
+        </button>
       )}
 
-      <View style={styles.headerTextos}>
-        <Text style={styles.headerContext} numberOfLines={1}>
+      <div className="min-w-0 flex-1">
+        <div className="truncate text-[10px] font-extrabold uppercase tracking-[0.7px] text-[#2DD4BF]">
           {contexto}
-        </Text>
-        <Text style={styles.headerTitle} numberOfLines={1}>
+        </div>
+        <h1 className="truncate text-[20px] font-extrabold tracking-[-0.3px] text-[#F2FFF7]">
           {titulo}
-        </Text>
-      </View>
+        </h1>
+      </div>
 
       {derecha}
-    </View>
+    </header>
   );
 }
 
@@ -82,196 +72,69 @@ export function BotonResorteMatrix({
   onPress,
 }: BotonProps) {
   const { medio } = useHaptics();
-  const escala = useRef(new Animated.Value(1)).current;
 
-  const presionarIn = () => {
+  const handleClick = () => {
     if (deshabilitado) return;
-    Animated.spring(escala, {
-      toValue: 0.95,
-      useNativeDriver: true,
-      speed: 48,
-      bounciness: 6,
-    }).start();
+    medio();
+    onPress();
   };
 
-  const presionarOut = () => {
-    Animated.spring(escala, {
-      toValue: 1,
-      useNativeDriver: true,
-      speed: 28,
-      bounciness: 8,
-    }).start();
-  };
+  if (variante === 'primario') {
+    return (
+      <button
+        type="button"
+        disabled={deshabilitado}
+        onClick={handleClick}
+        className={`inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-[11px] border border-[#D9F99D] bg-gradient-to-br from-[#BEF264] to-[#22C55E] font-black text-[#041008] transition active:scale-95 disabled:cursor-not-allowed disabled:opacity-45 ${
+          compacto ? 'px-3 py-2 text-[11.5px]' : 'px-4 py-2.5 text-[13px]'
+        }`}
+      >
+        {icono}
+        <span>{texto}</span>
+      </button>
+    );
+  }
 
   return (
-    <Animated.View
-      style={[
-        { transform: [{ scale: escala }] },
-        deshabilitado && { opacity: 0.45 },
-      ]}
+    <button
+      type="button"
+      disabled={deshabilitado}
+      onClick={handleClick}
+      className={`inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-[11px] border border-[#2DD4BF]/45 bg-[#09160F] font-extrabold text-[#ECFCCB] transition active:scale-95 disabled:cursor-not-allowed disabled:opacity-45 ${
+        compacto ? 'px-3 py-2 text-[11.5px]' : 'px-4 py-2.5 text-[13px]'
+      }`}
     >
-      <Pressable
-        disabled={deshabilitado}
-        onPress={() => {
-          medio();
-          onPress();
-        }}
-        onPressIn={presionarIn}
-        onPressOut={presionarOut}
-        accessibilityRole="button"
-        accessibilityLabel={texto}
-        style={
-          variante === 'primario'
-            ? styles.botonPrimarioMarco
-            : [styles.botonSecundarioMarco, compacto && styles.botonCompacto]
-        }
-      >
-        {variante === 'primario' ? (
-          <LinearGradient
-            colors={['#BEF264', '#22C55E']}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={[styles.botonPrimarioInterior, compacto && styles.botonCompacto]}
-          >
-            {icono}
-            <Text style={[styles.botonPrimarioTexto, compacto && { fontSize: 11.5 }]}>
-              {texto}
-            </Text>
-          </LinearGradient>
-        ) : (
-          <View style={styles.filaCentro}>
-            {icono}
-            <Text style={[styles.botonSecundarioTexto, compacto && { fontSize: 11.5 }]}>
-              {texto}
-            </Text>
-          </View>
-        )}
-      </Pressable>
-    </Animated.View>
+      {icono}
+      <span>{texto}</span>
+    </button>
   );
 }
 
 interface TarjetaProps {
   children: ReactNode;
   colorAcento?: string;
-  estilo?: ViewStyle;
+  className?: string;
 }
 
 export function TarjetaHairlineMatrix({
   children,
   colorAcento,
-  estilo,
+  className = '',
 }: TarjetaProps) {
   return (
-    <View
-      style={[
-        styles.tarjeta,
-        colorAcento ? { borderColor: `${colorAcento}48` } : null,
-        estilo,
-      ]}
+    <section
+      className={`relative flex w-full flex-col gap-3 overflow-hidden rounded-[15px] border bg-[#09160F] p-4 ${className}`}
+      style={{
+        borderColor: colorAcento ? `${colorAcento}48` : 'rgba(34, 197, 94, 0.24)',
+      }}
     >
       {colorAcento && (
-        <View style={[styles.lineaAcento, { backgroundColor: colorAcento }]} />
+        <div
+          className="pointer-events-none absolute top-0 right-4 left-4 h-[2px] rounded-full opacity-85"
+          style={{ backgroundColor: colorAcento }}
+        />
       )}
       {children}
-    </View>
+    </section>
   );
 }
-
-const styles = StyleSheet.create({
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 11,
-    width: '100%',
-  },
-  backBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
-    backgroundColor: '#09160F',
-    borderWidth: 1,
-    borderColor: 'rgba(163, 230, 53, 0.38)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  headerTextos: {
-    flex: 1,
-    minWidth: 0,
-  },
-  headerContext: {
-    color: '#2DD4BF',
-    fontSize: 9.5,
-    fontWeight: '800',
-    letterSpacing: 0.7,
-    textTransform: 'uppercase',
-  },
-  headerTitle: {
-    color: '#F2FFF7',
-    fontSize: 20,
-    fontWeight: '800',
-    letterSpacing: -0.3,
-  },
-  botonPrimarioMarco: {
-    borderRadius: 11,
-    overflow: 'hidden',
-    borderWidth: 1,
-    borderColor: '#D9F99D',
-  },
-  botonPrimarioInterior: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 7,
-    paddingHorizontal: 14,
-    paddingVertical: 11,
-  },
-  botonCompacto: {
-    paddingHorizontal: 11,
-    paddingVertical: 8,
-  },
-  botonPrimarioTexto: {
-    color: '#041008',
-    fontSize: 13,
-    fontWeight: '900',
-  },
-  botonSecundarioMarco: {
-    borderRadius: 11,
-    borderWidth: 1,
-    borderColor: 'rgba(45, 212, 191, 0.45)',
-    backgroundColor: '#09160F',
-    paddingHorizontal: 14,
-    paddingVertical: 11,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  filaCentro: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 7,
-  },
-  botonSecundarioTexto: {
-    color: '#ECFCCB',
-    fontSize: 13,
-    fontWeight: '800',
-  },
-  tarjeta: {
-    width: '100%',
-    backgroundColor: '#09160F',
-    borderRadius: 15,
-    padding: 15,
-    borderWidth: 1,
-    borderColor: 'rgba(34, 197, 94, 0.24)',
-    gap: 11,
-    overflow: 'hidden',
-  },
-  lineaAcento: {
-    position: 'absolute',
-    top: 0,
-    left: 16,
-    right: 16,
-    height: 2,
-    borderRadius: 2,
-    opacity: 0.85,
-  },
-});

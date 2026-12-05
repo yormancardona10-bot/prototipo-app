@@ -1,29 +1,13 @@
 // Planta industrial cyber-industrial en pseudo-3D (proyección isométrica con rotación libre).
-// Render SVG puro: sin texturas ni modelos externos, 100 % offline. Las auras de cada zona
-// reflejan el nivel de riesgo GTC-45 (esmeralda / ámbar / carmesí) con pulso animado.
-// Gestos: arrastre horizontal = rotar, pellizco = zoom, toque = seleccionar zona.
+// Render SVG puro con arrastre de ratón/táctil para rotar, zoom y selección de zona.
 
 import React, { useCallback, useMemo, useRef, useState } from 'react';
-import {
-  Animated,
-  Easing,
-  PanResponder,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-  type GestureResponderEvent,
-} from 'react-native';
-import { useFocusEffect } from 'expo-router';
-import Svg, { Circle, Line, Polygon, Text as SvgText } from 'react-native-svg';
-import { Minus, Plus, RotateCw } from 'lucide-react-native';
+import { Minus, Plus, RotateCw } from 'lucide-react';
 import { ZONAS_PLANTA, type ZonaPlanta, type ZonaPrincipalId } from '@/data/zonasPlanta';
 import type { RiesgoZona } from '@/utils/riesgoZonas';
 
-const AnimatedPolygon = Animated.createAnimatedComponent(Polygon);
-
 interface Props {
-  ancho: number;
+  ancho?: number;
   alto?: number;
   riesgos: Record<ZonaPrincipalId, RiesgoZona>;
   zonaActiva: ZonaPrincipalId | null;
@@ -47,7 +31,6 @@ interface ZonaProyectada {
   caras: CaraDibujo[];
   aura: string;
   centroTop: Punto;
-  bbox: { minX: number; maxX: number; minY: number; maxY: number };
 }
 
 const YAW_INICIAL = Math.PI / 5;
@@ -62,48 +45,16 @@ function hexConAlpha(hex: string, alpha: number): string {
   return `rgba(${r}, ${g}, ${b}, ${alpha})`;
 }
 
-export function PlantaIsometrica3D({ ancho, alto = 320, riesgos, zonaActiva, onSeleccionar }: Props) {
+export function PlantaIsometrica3D({ ancho = 520, alto = 320, riesgos, zonaActiva, onSeleccionar }: Props) {
   const [yaw, setYaw] = useState(YAW_INICIAL);
   const [zoom, setZoom] = useState(1);
-  const yawRef = useRef(YAW_INICIAL);
-  const zoomRef = useRef(1);
+  const arrastrandoRef = useRef(false);
+  const movioRef = useRef(false);
+  const inicioXRef = useRef(0);
   const yawInicioRef = useRef(YAW_INICIAL);
-  const distanciaRef = useRef<number | null>(null);
-  const pulso = useRef(new Animated.Value(0)).current;
-
-  // Pulso de auras: se detiene al perder el foco y al desmontar (sin fugas).
-  useFocusEffect(
-    useCallback(() => {
-      const loop = Animated.loop(
-        Animated.sequence([
-          Animated.timing(pulso, {
-            toValue: 1,
-            duration: 1100,
-            easing: Easing.inOut(Easing.sin),
-            useNativeDriver: false,
-          }),
-          Animated.timing(pulso, {
-            toValue: 0,
-            duration: 1100,
-            easing: Easing.inOut(Easing.sin),
-            useNativeDriver: false,
-          }),
-        ])
-      );
-      loop.start();
-      return () => loop.stop();
-    }, [pulso])
-  );
-
-  const aplicarYaw = useCallback((valor: number) => {
-    yawRef.current = valor;
-    setYaw(valor);
-  }, []);
 
   const aplicarZoom = useCallback((valor: number) => {
-    const limitado = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, valor));
-    zoomRef.current = limitado;
-    setZoom(limitado);
+    setZoom(Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, valor)));
   }, []);
 
   const proyectadas = useMemo<ZonaProyectada[]>(() => {
@@ -156,11 +107,6 @@ export function PlantaIsometrica3D({ ancho, alto = 320, riesgos, zonaActiva, onS
         proyectar(x0 - margen, y1 + margen, 0),
       ]);
 
-      const todas = [
-        proyectar(x0, y0, 0), proyectar(x1, y0, 0), proyectar(x1, y1, 0), proyectar(x0, y1, 0), ...top,
-      ];
-      const xs = todas.map((p) => p.x);
-      const ys = todas.map((p) => p.y);
       const centroX = (x0 + x1) / 2;
       const centroY = (y0 + y1) / 2;
 
@@ -170,7 +116,6 @@ export function PlantaIsometrica3D({ ancho, alto = 320, riesgos, zonaActiva, onS
         caras,
         aura,
         centroTop: proyectar(centroX, centroY, h),
-        bbox: { minX: Math.min(...xs), maxX: Math.max(...xs), minY: Math.min(...ys), maxY: Math.max(...ys) },
       };
     }).sort((a, b) => a.profundidad - b.profundidad);
   }, [ancho, alto, yaw, zoom]);
@@ -192,134 +137,140 @@ export function PlantaIsometrica3D({ ancho, alto = 320, riesgos, zonaActiva, onS
     return { poligono: esquinas.map((q) => `${q.x.toFixed(1)},${q.y.toFixed(1)}`).join(' '), lineas };
   }, [ancho, alto, yaw, zoom]);
 
-  const seleccionarEnPunto = useCallback(
-    (evento: GestureResponderEvent) => {
-      const { locationX, locationY } = evento.nativeEvent;
-      for (let i = proyectadas.length - 1; i >= 0; i--) {
-        const { bbox, zona } = proyectadas[i];
-        if (locationX >= bbox.minX && locationX <= bbox.maxX && locationY >= bbox.minY && locationY <= bbox.maxY) {
-          onSeleccionar(zona.id);
-          return;
-        }
-      }
-    },
-    [proyectadas, onSeleccionar]
-  );
+  const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    arrastrandoRef.current = true;
+    movioRef.current = false;
+    inicioXRef.current = e.clientX;
+    yawInicioRef.current = yaw;
+    e.currentTarget.setPointerCapture(e.pointerId);
+  };
 
-  const pan = useMemo(
-    () =>
-      PanResponder.create({
-        onMoveShouldSetPanResponderCapture: (evento, g) =>
-          evento.nativeEvent.touches.length >= 2 || (Math.abs(g.dx) > 8 && Math.abs(g.dx) > Math.abs(g.dy)),
-        onPanResponderGrant: () => {
-          yawInicioRef.current = yawRef.current;
-          distanciaRef.current = null;
-        },
-        onPanResponderMove: (evento, g) => {
-          const toques = evento.nativeEvent.touches;
-          if (toques.length >= 2) {
-            const dx = toques[0].pageX - toques[1].pageX;
-            const dy = toques[0].pageY - toques[1].pageY;
-            const dist = Math.hypot(dx, dy);
-            if (distanciaRef.current !== null && distanciaRef.current > 0) {
-              aplicarZoom(zoomRef.current * (dist / distanciaRef.current));
-            }
-            distanciaRef.current = dist;
-          } else {
-            distanciaRef.current = null;
-            aplicarYaw(yawInicioRef.current + g.dx * 0.011);
-          }
-        },
-        onPanResponderRelease: () => {
-          distanciaRef.current = null;
-        },
-        onPanResponderTerminationRequest: () => false,
-      }),
-    [aplicarYaw, aplicarZoom]
-  );
+  const onPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!arrastrandoRef.current) return;
+    const dx = e.clientX - inicioXRef.current;
+    if (Math.abs(dx) > 5) movioRef.current = true;
+    setYaw(yawInicioRef.current + dx * 0.011);
+  };
+
+  const onPointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    arrastrandoRef.current = false;
+    try {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    } catch {
+      // ignore
+    }
+  };
 
   return (
-    <View style={[styles.marco, { width: ancho, height: alto }]}>
-      <View style={StyleSheet.absoluteFill} {...pan.panHandlers}>
-        <Pressable style={StyleSheet.absoluteFill} onPress={seleccionarEnPunto} accessibilityLabel="Planta 3D">
-          <Svg width={ancho} height={alto} pointerEvents="none">
-            <Polygon points={suelo.poligono} fill="#07140D" stroke="#22C55E" strokeOpacity={0.45} strokeWidth={1.4} />
-            {suelo.lineas.map(([a, b], i) => (
-              <Line key={`g-${i}`} x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="#22C55E" strokeOpacity={0.12} strokeWidth={1} />
-            ))}
+    <div
+      className="relative w-full overflow-hidden rounded-2xl border border-[#1E3A2A] bg-[#040A06] select-none touch-none"
+      style={{ height: alto }}
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={onPointerUp}
+      onPointerCancel={onPointerUp}
+    >
+      <svg
+        viewBox={`0 0 ${ancho} ${alto}`}
+        className="h-full w-full cursor-grab active:cursor-grabbing"
+      >
+        <polygon points={suelo.poligono} fill="#07140D" stroke="#22C55E" strokeOpacity={0.45} strokeWidth={1.4} />
+        {suelo.lineas.map(([a, b], i) => (
+          <line key={`g-${i}`} x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="#22C55E" strokeOpacity={0.12} strokeWidth={1} />
+        ))}
 
-            {proyectadas.map(({ zona, caras, aura, centroTop }) => {
-              const riesgo = riesgos[zona.id];
-              const activa = zonaActiva === zona.id;
-              const opacidadAura = pulso.interpolate({
-                inputRange: [0, 1],
-                outputRange: riesgo.critica ? [0.2, 0.7] : riesgo.peorNivel === 'III' ? [0.14, 0.4] : [0.08, 0.24],
-              });
-              return (
-                <React.Fragment key={zona.id}>
-                  <AnimatedPolygon points={aura} fill={riesgo.color} fillOpacity={opacidadAura} stroke={riesgo.color} strokeOpacity={0.8} strokeWidth={1.2} />
-                  {caras.map((cara, i) => (
-                    <Polygon
-                      key={`${zona.id}-${i}`}
-                      points={cara.puntos}
-                      fill={cara.tipo === 'top' ? hexConAlpha(zona.colorBase, 0.28) : hexConAlpha(zona.colorBase, 0.1 + cara.sombra * 0.14)}
-                      stroke={activa ? '#FFFFFF' : zona.colorBase}
-                      strokeWidth={activa ? 2.2 : 1.2}
-                      strokeOpacity={activa ? 1 : 0.85}
-                    />
-                  ))}
-                  <Circle cx={centroTop.x} cy={centroTop.y - 9} r={activa ? 6.5 : 5} fill={riesgo.color} stroke="#04100A" strokeWidth={1.4} />
-                  <SvgText x={centroTop.x} y={centroTop.y + 16} fill="#E7F7EE" fontSize={9} fontWeight="bold" textAnchor="middle">
-                    {zona.nombre.split(' ')[0].toUpperCase()}
-                  </SvgText>
-                </React.Fragment>
-              );
-            })}
-          </Svg>
-        </Pressable>
-      </View>
+        {proyectadas.map(({ zona, caras, aura, centroTop }) => {
+          const riesgo = riesgos[zona.id];
+          const activa = zonaActiva === zona.id;
+          return (
+            <g
+              key={zona.id}
+              className="cursor-pointer"
+              onClick={() => {
+                if (!movioRef.current) onSeleccionar(zona.id);
+              }}
+            >
+              <polygon
+                points={aura}
+                fill={riesgo.color}
+                fillOpacity={riesgo.critica ? 0.36 : riesgo.peorNivel === 'III' ? 0.24 : 0.14}
+                stroke={riesgo.color}
+                strokeOpacity={0.85}
+                strokeWidth={1.2}
+                className={riesgo.critica ? 'animate-aura-pulse' : ''}
+              />
+              {caras.map((cara, i) => (
+                <polygon
+                  key={`${zona.id}-${i}`}
+                  points={cara.puntos}
+                  fill={
+                    cara.tipo === 'top'
+                      ? hexConAlpha(zona.colorBase, 0.28)
+                      : hexConAlpha(zona.colorBase, 0.1 + cara.sombra * 0.14)
+                  }
+                  stroke={activa ? '#FFFFFF' : zona.colorBase}
+                  strokeWidth={activa ? 2.2 : 1.2}
+                  strokeOpacity={activa ? 1 : 0.85}
+                />
+              ))}
+              <circle
+                cx={centroTop.x}
+                cy={centroTop.y - 9}
+                r={activa ? 6.5 : 5}
+                fill={riesgo.color}
+                stroke="#04100A"
+                strokeWidth={1.4}
+              />
+              <text
+                x={centroTop.x}
+                y={centroTop.y + 16}
+                fill="#E7F7EE"
+                fontSize={9}
+                fontWeight="bold"
+                textAnchor="middle"
+                className="pointer-events-none select-none"
+              >
+                {zona.nombre.split(' ')[0].toUpperCase()}
+              </text>
+            </g>
+          );
+        })}
+      </svg>
 
-      <View style={styles.controles} pointerEvents="box-none">
-        <Pressable style={styles.btn} onPress={() => aplicarZoom(zoomRef.current * 1.18)} accessibilityLabel="Acercar">
+      {/* Controles de cámara */}
+      <div
+        className="absolute top-2 right-2 flex flex-col gap-1.5"
+        onPointerDown={(e) => e.stopPropagation()}
+      >
+        <button
+          type="button"
+          aria-label="Acercar"
+          onClick={() => aplicarZoom(zoom * 1.18)}
+          className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-[10px] border border-[#A3E635]/45 bg-[#08140D]/90 transition active:scale-95 hover:border-[#A3E635]"
+        >
           <Plus size={15} color="#A3E635" />
-        </Pressable>
-        <Pressable style={styles.btn} onPress={() => aplicarZoom(zoomRef.current / 1.18)} accessibilityLabel="Alejar">
+        </button>
+        <button
+          type="button"
+          aria-label="Alejar"
+          onClick={() => aplicarZoom(zoom / 1.18)}
+          className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-[10px] border border-[#A3E635]/45 bg-[#08140D]/90 transition active:scale-95 hover:border-[#A3E635]"
+        >
           <Minus size={15} color="#A3E635" />
-        </Pressable>
-        <Pressable style={styles.btn} onPress={() => aplicarYaw(yawRef.current + Math.PI / 2)} accessibilityLabel="Girar 90 grados">
+        </button>
+        <button
+          type="button"
+          aria-label="Girar 90 grados"
+          onClick={() => setYaw((y) => y + Math.PI / 2)}
+          className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-[10px] border border-[#A3E635]/45 bg-[#08140D]/90 transition active:scale-95 hover:border-[#A3E635]"
+        >
           <RotateCw size={15} color="#A3E635" />
-        </Pressable>
-      </View>
-      <Text style={styles.ayuda}>Arrastra para rotar · pellizca para zoom · toca una zona</Text>
-    </View>
+        </button>
+      </div>
+
+      <span className="pointer-events-none absolute bottom-1.5 left-2.5 text-[9.5px] font-bold text-[#6B8E7A]">
+        Arrastra para rotar · botones para zoom · haz clic en una zona
+      </span>
+    </div>
   );
 }
-
-const styles = StyleSheet.create({
-  marco: {
-    borderRadius: 16,
-    overflow: 'hidden',
-    backgroundColor: '#040A06',
-    borderWidth: 1,
-    borderColor: '#1E3A2A',
-  },
-  controles: { position: 'absolute', right: 8, top: 8, gap: 6 },
-  btn: {
-    width: 32,
-    height: 32,
-    borderRadius: 10,
-    backgroundColor: 'rgba(8, 20, 13, 0.92)',
-    borderWidth: 1,
-    borderColor: 'rgba(163, 230, 53, 0.45)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  ayuda: {
-    position: 'absolute',
-    left: 10,
-    bottom: 6,
-    color: '#6B8E7A',
-    fontSize: 9,
-    fontWeight: '700',
-  },
-});

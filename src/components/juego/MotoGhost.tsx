@@ -1,20 +1,7 @@
-// Moto deportiva futurista "Ghost" y piloto reactivos:
-// - Banking realista de chasis y piloto al girar/cambiar de carril.
-// - Brillo emisivo reactivo en rueda y escapes según RPM y Turbo Overdrive.
-// - Onda de destello al aterrizar de un salto y librea dinámica del Garaje.
+// Moto deportiva futurista "Ghost" y piloto reactivos en SVG de alto detalle.
+// Incluye sombra dinámica de salto, reflejo de asfalto, escudo hexagonal activo y propulsores reactivos.
 
 import React, { useId } from 'react';
-import { View } from 'react-native';
-import Svg, {
-  Circle,
-  Defs,
-  Ellipse,
-  G,
-  LinearGradient,
-  Path,
-  RadialGradient,
-  Stop,
-} from 'react-native-svg';
 
 interface Props {
   ancho?: number;
@@ -27,6 +14,7 @@ interface Props {
   rpm?: number;
   turboActivo?: boolean;
   destelloAterrizaje?: number;
+  escudos?: number;
 }
 
 export function MotoGhost({
@@ -40,168 +28,202 @@ export function MotoGhost({
   rpm = 0.5,
   turboActivo = false,
   destelloAterrizaje = 0,
+  escudos = 0,
 }: Props) {
   const id = useId().replace(/[:]/g, '');
   const cuerpo = `cuerpo-${id}`;
+  const metal = `metal-${id}`;
   const propulsor = `propulsor-${id}`;
   const llama = `llama-${id}`;
   const visor = `visor-${id}`;
 
   const colorFuego = turboActivo ? '#A3E635' : colorPrimario;
-  const largoLlama = 126 + Math.min(1, Math.max(0, rpm)) * 12 + (turboActivo ? 8 : 0);
-  const opacidadEmisiva = Math.min(1, 0.55 + rpm * 0.35 + (turboActivo ? 0.2 : 0));
-  const desfasePilotoX = Math.max(-7, Math.min(7, inclinacion * 0.32));
+  const largoLlama = 128 + Math.min(1, Math.max(0, rpm)) * 13 + (turboActivo ? 9 : 0);
+  const opacidadEmisiva = Math.min(1, 0.6 + rpm * 0.35 + (turboActivo ? 0.2 : 0));
+  const desfasePilotoX = Math.max(-8, Math.min(8, inclinacion * 0.35));
+  const escalaSombra = Math.max(0.45, 1 - alturaSalto * 0.45);
+  const opacidadSombra = Math.max(0.18, 0.58 - alturaSalto * 0.36);
 
   return (
-    <View
-      pointerEvents="none"
-      style={{
-        width: ancho,
-        height: alto,
-        transform: [
-          { translateY: -alturaSalto * 78 },
-          { rotate: `${inclinacion}deg` },
-          { scale: escala },
-        ],
-      }}
+    <div
+      className="pointer-events-none relative"
+      style={{ width: ancho, height: alto }}
     >
-      <Svg width={ancho} height={alto} viewBox="0 0 160 144">
-        <Defs>
-          <LinearGradient id={cuerpo} x1="0" y1="0" x2="0" y2="1">
-            <Stop offset="0" stopColor="#26245C" />
-            <Stop offset="0.55" stopColor="#0E1024" />
-            <Stop offset="1" stopColor="#05060E" />
-          </LinearGradient>
-          <RadialGradient id={propulsor} cx="50%" cy="50%" r="50%">
-            <Stop offset="0" stopColor="#FFFFFF" stopOpacity="1" />
-            <Stop offset="0.4" stopColor={colorFuego} stopOpacity="0.95" />
-            <Stop offset="1" stopColor={colorSecundario} stopOpacity="0" />
-          </RadialGradient>
-          <LinearGradient id={llama} x1="0" y1="0" x2="0" y2="1">
-            <Stop offset="0" stopColor={colorFuego} stopOpacity="0.95" />
-            <Stop offset="1" stopColor={colorSecundario} stopOpacity="0" />
-          </LinearGradient>
-          <LinearGradient id={visor} x1="0" y1="0" x2="1" y2="0">
-            <Stop offset="0" stopColor={colorPrimario} />
-            <Stop offset="1" stopColor="#F0ABFC" />
-          </LinearGradient>
-        </Defs>
+      {/* Sombra y reflejo neón de contacto sobre el asfalto (se queda en el suelo al saltar) */}
+      <div
+        className="pointer-events-none absolute left-1/2 bottom-[5%]"
+        style={{
+          width: ancho * 0.82,
+          height: alto * 0.16,
+          borderRadius: '9999px',
+          background: `radial-gradient(ellipse at center, rgba(0,0,0,0.88) 0%, ${colorFuego}66 52%, transparent 80%)`,
+          transform: `translateX(-50%) scale(${escalaSombra * escala})`,
+          opacity: Math.min(1, opacidadSombra + 0.2),
+        }}
+      />
 
-        {/* Aura y sombra de pista */}
-        <Ellipse cx="80" cy="130" rx="54" ry="8" fill={colorFuego} opacity={0.14 + rpm * 0.12} />
-        <Ellipse cx="80" cy="130" rx="32" ry="4.5" fill={colorSecundario} opacity="0.22" />
+      <div
+        className="pointer-events-none"
+        style={{
+          width: ancho,
+          height: alto,
+          transform: `translateY(${-alturaSalto * 84}px) rotate(${inclinacion}deg) scale(${escala})`,
+          filter: turboActivo
+            ? 'drop-shadow(0 0 18px rgba(163, 230, 53, 0.85))'
+            : `drop-shadow(0 0 12px ${colorPrimario}77)`,
+        }}
+      >
+        <svg width={ancho} height={alto} viewBox="0 0 160 144">
+          <defs>
+            <linearGradient id={cuerpo} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stopColor="#43518A" />
+              <stop offset="0.45" stopColor="#1B2242" />
+              <stop offset="1" stopColor="#080B18" />
+            </linearGradient>
+            <linearGradient id={metal} x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0" stopColor="#111936" />
+              <stop offset="0.5" stopColor="#64748B" />
+              <stop offset="1" stopColor="#111936" />
+            </linearGradient>
+            <radialGradient id={propulsor} cx="50%" cy="50%" r="50%">
+              <stop offset="0" stopColor="#FFFFFF" stopOpacity="1" />
+              <stop offset="0.38" stopColor={colorFuego} stopOpacity="0.95" />
+              <stop offset="1" stopColor={colorSecundario} stopOpacity="0" />
+            </radialGradient>
+            <linearGradient id={llama} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stopColor="#FFFFFF" stopOpacity="0.95" />
+              <stop offset="0.35" stopColor={colorFuego} stopOpacity="0.95" />
+              <stop offset="1" stopColor={colorSecundario} stopOpacity="0" />
+            </linearGradient>
+            <linearGradient id={visor} x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0" stopColor={colorPrimario} />
+              <stop offset="0.5" stopColor="#FFFFFF" />
+              <stop offset="1" stopColor="#F0ABFC" />
+            </linearGradient>
+          </defs>
 
-        {/* Destello reactivo al aterrizar de un salto */}
-        {destelloAterrizaje > 0.02 && (
-          <Ellipse
-            cx="80"
-            cy="130"
-            rx={38 + (1 - destelloAterrizaje) * 36}
-            ry={6 + (1 - destelloAterrizaje) * 7}
-            fill="none"
-            stroke="#BEF264"
-            strokeWidth={2.5}
-            opacity={destelloAterrizaje * 0.9}
+          {/* Onda de impacto al aterrizar */}
+          {destelloAterrizaje > 0.02 && (
+            <ellipse
+              cx="80"
+              cy="128"
+              rx={38 + (1 - destelloAterrizaje) * 38}
+              ry={6 + (1 - destelloAterrizaje) * 8}
+              fill="none"
+              stroke="#BEF264"
+              strokeWidth={2.6}
+              opacity={destelloAterrizaje * 0.92}
+            />
+          )}
+
+          {/* Domo de escudo SST activo */}
+          {escudos > 0 && !turboActivo && (
+            <ellipse
+              cx="80"
+              cy="70"
+              rx="60"
+              ry="56"
+              fill="rgba(34, 197, 94, 0.08)"
+              stroke="#22C55E"
+              strokeWidth="1.8"
+              strokeDasharray="10 5"
+              opacity="0.72"
+            />
+          )}
+
+          {/* Aura de Turbo Overdrive */}
+          {turboActivo && (
+            <ellipse
+              cx="80"
+              cy="68"
+              rx="64"
+              ry="60"
+              fill="rgba(163, 230, 53, 0.09)"
+              stroke="#A3E635"
+              strokeWidth="2.2"
+              strokeDasharray="8 5"
+              opacity="0.88"
+            />
+          )}
+
+          {/* Estelas gemelas de escape */}
+          <path
+            d={`M43 99 L35 ${largoLlama}`}
+            stroke={`url(#${llama})`}
+            strokeWidth={turboActivo ? '9.5' : '6'}
+            strokeLinecap="round"
+            opacity={opacidadEmisiva}
           />
-        )}
-
-        {/* Escudo energético cuando Turbo Overdrive está activo */}
-        {turboActivo && (
-          <Ellipse
-            cx="80"
-            cy="68"
-            rx="62"
-            ry="58"
-            fill="none"
-            stroke="#A3E635"
-            strokeWidth="2"
-            strokeDasharray="8 6"
-            opacity="0.72"
+          <path
+            d={`M117 99 L125 ${largoLlama}`}
+            stroke={`url(#${llama})`}
+            strokeWidth={turboActivo ? '9.5' : '6'}
+            strokeLinecap="round"
+            opacity={opacidadEmisiva}
           />
-        )}
 
-        {/* Estelas reactivas de los propulsores */}
-        <Path
-          d={`M44 100 L37 ${largoLlama}`}
-          stroke={`url(#${llama})`}
-          strokeWidth={turboActivo ? '8' : '5.5'}
-          strokeLinecap="round"
-          opacity={opacidadEmisiva}
-        />
-        <Path
-          d={`M116 100 L123 ${largoLlama}`}
-          stroke={`url(#${llama})`}
-          strokeWidth={turboActivo ? '8' : '5.5'}
-          strokeLinecap="round"
-          opacity={opacidadEmisiva}
-        />
+          {/* Neumático trasero ancho con banda luminosa */}
+          <ellipse
+            cx="80"
+            cy="108"
+            rx="20"
+            ry="26"
+            fill="#04060B"
+            stroke={colorFuego}
+            strokeWidth={turboActivo ? '3.8' : '3'}
+          />
+          <ellipse cx="80" cy="108" rx="10" ry="14" fill="#0B0F1E" stroke={colorSecundario} strokeWidth="1.8" />
+          <path d="M80 84 L80 132" stroke={colorFuego} strokeWidth="2.2" opacity={opacidadEmisiva} />
 
-        {/* Rueda trasera con aro emisivo según RPM */}
-        <Ellipse
-          cx="80"
-          cy="108"
-          rx="19"
-          ry="25"
-          fill="#05050C"
-          stroke={colorFuego}
-          strokeWidth={turboActivo ? '3.8' : '3'}
-        />
-        <Ellipse
-          cx="80"
-          cy="108"
-          rx="9"
-          ry="13"
-          fill="#0B0B18"
-          stroke={colorSecundario}
-          strokeWidth="2"
-        />
-        <Path d="M80 85 L80 131" stroke={colorFuego} strokeWidth="1.8" opacity={opacidadEmisiva} />
+          {/* Carenado principal y aletas aerodinámicas */}
+          <path
+            d="M80 15 L108 42 L115 92 L80 119 L45 92 L52 42 Z"
+            fill={`url(#${cuerpo})`}
+            stroke={colorSecundario}
+            strokeWidth="2.2"
+          />
+          <path
+            d="M80 22 L99 45 L104 88 L80 109 L56 88 L61 45 Z"
+            fill={`url(#${metal})`}
+            fillOpacity="0.45"
+            stroke={colorPrimario}
+            strokeWidth="1.4"
+            opacity="0.8"
+          />
 
-        {/* Cuerpo aerodinámico principal */}
-        <Path
-          d="M80 16 L106 42 L113 92 L80 118 L47 92 L54 42 Z"
-          fill={`url(#${cuerpo})`}
-          stroke={colorSecundario}
-          strokeWidth="2.2"
-        />
-        <Path
-          d="M80 24 L98 45 L103 88 L80 108 L57 88 L62 45 Z"
-          fill="none"
-          stroke={colorPrimario}
-          strokeWidth="1.3"
-          opacity="0.65"
-        />
+          {/* Carena lateral y tomas de aire */}
+          <path d="M54 45 L35 61 L44 97 L62 104 Z" fill="#080B16" stroke={colorPrimario} strokeWidth="1.7" />
+          <path d="M106 45 L125 61 L116 97 L98 104 Z" fill="#080B16" stroke={colorPrimario} strokeWidth="1.7" />
 
-        {/* Carenados laterales */}
-        <Path d="M55 46 L38 61 L46 96 L62 104 Z" fill="#0A0A16" stroke={colorPrimario} strokeWidth="1.6" />
-        <Path d="M105 46 L122 61 L114 96 L98 104 Z" fill="#0A0A16" stroke={colorPrimario} strokeWidth="1.6" />
+          {/* Turbinas de plasma */}
+          <circle cx="43" cy="91" r={turboActivo ? '16' : '13'} fill={`url(#${propulsor})`} opacity={opacidadEmisiva} />
+          <circle cx="43" cy="91" r="7" fill="#0A0E1C" stroke={colorFuego} strokeWidth="2" />
+          <circle cx="43" cy="91" r="3.4" fill="#FFFFFF" />
 
-        {/* Propulsores gemelos */}
-        <Circle cx="43" cy="91" r={turboActivo ? '15' : '13'} fill={`url(#${propulsor})`} opacity={opacidadEmisiva} />
-        <Circle cx="43" cy="91" r="7" fill="#0B0B18" stroke={colorFuego} strokeWidth="2" />
-        <Circle cx="43" cy="91" r="3.2" fill="#FFFFFF" />
+          <circle cx="117" cy="91" r={turboActivo ? '16' : '13'} fill={`url(#${propulsor})`} opacity={opacidadEmisiva} />
+          <circle cx="117" cy="91" r="7" fill="#0A0E1C" stroke={colorFuego} strokeWidth="2" />
+          <circle cx="117" cy="91" r="3.4" fill="#FFFFFF" />
 
-        <Circle cx="117" cy="91" r={turboActivo ? '15' : '13'} fill={`url(#${propulsor})`} opacity={opacidadEmisiva} />
-        <Circle cx="117" cy="91" r="7" fill="#0B0B18" stroke={colorFuego} strokeWidth="2" />
-        <Circle cx="117" cy="91" r="3.2" fill="#FFFFFF" />
+          {/* Piloto con inclinación dinámica */}
+          <g transform={`translate(${desfasePilotoX}, 0)`}>
+            <path d="M80 29 L94 42 L89 65 L71 65 L66 42 Z" fill="#111827" stroke={colorSecundario} strokeWidth="1.6" />
+            <path d="M74 42 L86 42 L84 58 L76 58 Z" fill={colorPrimario} opacity="0.22" />
+            <circle cx="80" cy="33" r="11" fill="#181C3A" stroke={colorPrimario} strokeWidth="2.1" />
+            <path d="M72 34 Q80 27 88 34" stroke={`url(#${visor})`} strokeWidth="2.8" fill="none" strokeLinecap="round" />
+          </g>
 
-        {/* Piloto con inclinación corporal activa (body lean) */}
-        <G transform={`translate(${desfasePilotoX}, 0)`}>
-          <Path d="M80 29 L93 42 L88 64 L72 64 L67 42 Z" fill="#12121E" stroke={colorSecundario} strokeWidth="1.5" />
-          <Circle cx="80" cy="33" r="10.5" fill="#1E1B4B" stroke={colorPrimario} strokeWidth="2" />
-          <Path d="M73 34 Q80 28 87 34" stroke={`url(#${visor})`} strokeWidth="2.5" fill="none" strokeLinecap="round" />
-        </G>
+          {/* Manillar táctico */}
+          <path d="M56 54 L31 44" stroke="#CBD5E1" strokeWidth="3.2" strokeLinecap="round" />
+          <path d="M104 54 L129 44" stroke="#CBD5E1" strokeWidth="3.2" strokeLinecap="round" />
+          <circle cx="31" cy="44" r="4" fill={colorPrimario} />
+          <circle cx="129" cy="44" r="4" fill={colorPrimario} />
 
-        {/* Semimanillares */}
-        <Path d="M57 54 L33 45" stroke="#94A3B8" strokeWidth="3" strokeLinecap="round" />
-        <Path d="M103 54 L127 45" stroke="#94A3B8" strokeWidth="3" strokeLinecap="round" />
-        <Circle cx="33" cy="45" r="4" fill={colorPrimario} />
-        <Circle cx="127" cy="45" r="4" fill={colorPrimario} />
-
-        {/* Espina dorsal luminosa */}
-        <Path d="M80 66 L80 104" stroke={colorFuego} strokeWidth="1.8" opacity="0.8" />
-        <Path d="M80 44 L80 58" stroke="#F0ABFC" strokeWidth="2.2" opacity="0.85" />
-      </Svg>
-    </View>
+          {/* Luz de freno y espina central */}
+          <path d="M80 66 L80 104" stroke={colorFuego} strokeWidth="2.2" opacity="0.9" />
+          <path d="M71 80 L89 80" stroke="#EF4444" strokeWidth="3" strokeLinecap="round" opacity="0.9" />
+          <path d="M80 44 L80 58" stroke="#F0ABFC" strokeWidth="2.2" opacity="0.85" />
+        </svg>
+      </div>
+    </div>
   );
 }

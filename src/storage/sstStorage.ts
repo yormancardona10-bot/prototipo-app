@@ -1,7 +1,6 @@
-// Capa de persistencia offline-first para SISGESST Mobile.
-// Usa @react-native-async-storage/async-storage como backend local.
+// Capa de persistencia offline-first para SISGESST Web.
+// Usa localStorage con fallback seguro en memoria.
 
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { ESTADO_INICIAL } from '@/data/mockSisgesst';
 import type { EstadoSisgesst, Accion, HallazgoCampo, PuntuacionJuego } from '@/types/sst';
 
@@ -10,18 +9,41 @@ const CLAVE_HALLAZGOS = 'sisgesst:hallazgos:v1';
 const CLAVE_PUNTUACION_JUEGO = 'sisgesst:juego:v1';
 const CLAVE_ROL = 'sisgesst:rol:v1';
 
-/** Diagnóstico de disponibilidad del almacenamiento. */
+const memoriaFallback = new Map<string, string>();
+
+export const almacenamientoWeb = {
+  getItem(clave: string): string | null {
+    try {
+      return window.localStorage.getItem(clave);
+    } catch {
+      return memoriaFallback.get(clave) ?? null;
+    }
+  },
+  setItem(clave: string, valor: string): void {
+    try {
+      window.localStorage.setItem(clave, valor);
+    } catch {
+      memoriaFallback.set(clave, valor);
+    }
+  },
+  removeItem(clave: string): void {
+    try {
+      window.localStorage.removeItem(clave);
+    } catch {
+      memoriaFallback.delete(clave);
+    }
+  },
+};
+
 export type Diagnostico = { modo: 'ok' | 'memoria'; mensaje: string | null };
 
-/** Carga el estado completo desde AsyncStorage. */
 export async function cargarEstado(): Promise<{ estado: EstadoSisgesst; diagnostico: Diagnostico }> {
   try {
-    const guardado = await AsyncStorage.getItem(CLAVE_ESTADO);
+    const guardado = almacenamientoWeb.getItem(CLAVE_ESTADO);
     if (!guardado) {
       return { estado: ESTADO_INICIAL, diagnostico: { modo: 'ok', mensaje: 'Semilla inicial cargada' } };
     }
     const parseado = JSON.parse(guardado) as EstadoSisgesst;
-    // Validar versión
     if (parseado.version !== 1) {
       return { estado: ESTADO_INICIAL, diagnostico: { modo: 'ok', mensaje: 'Versión incompatible, semilla restaurada' } };
     }
@@ -31,83 +53,72 @@ export async function cargarEstado(): Promise<{ estado: EstadoSisgesst; diagnost
   }
 }
 
-/** Guarda el estado completo en AsyncStorage. */
 export async function guardarEstado(estado: EstadoSisgesst): Promise<boolean> {
   try {
-    await AsyncStorage.setItem(CLAVE_ESTADO, JSON.stringify(estado));
+    almacenamientoWeb.setItem(CLAVE_ESTADO, JSON.stringify(estado));
     return true;
   } catch {
     return false;
   }
 }
 
-/** Carga el rol activo. */
 export async function cargarRol(): Promise<EstadoSisgesst['rol'] | null> {
   try {
-    return await AsyncStorage.getItem(CLAVE_ROL) as EstadoSisgesst['rol'] | null;
+    return almacenamientoWeb.getItem(CLAVE_ROL) as EstadoSisgesst['rol'] | null;
   } catch {
     return null;
   }
 }
 
-/** Guarda el rol activo. */
 export async function guardarRol(rol: EstadoSisgesst['rol']): Promise<boolean> {
   try {
-    await AsyncStorage.setItem(CLAVE_ROL, rol);
+    almacenamientoWeb.setItem(CLAVE_ROL, rol);
     return true;
   } catch {
     return false;
   }
 }
 
-/** Carga hallazgos de campo. */
 export async function cargarHallazgos(): Promise<HallazgoCampo[]> {
   try {
-    const guardado = await AsyncStorage.getItem(CLAVE_HALLAZGOS);
+    const guardado = almacenamientoWeb.getItem(CLAVE_HALLAZGOS);
     return guardado ? JSON.parse(guardado) : [];
   } catch {
     return [];
   }
 }
 
-/** Guarda hallazgos de campo. */
 export async function guardarHallazgos(hallazgos: HallazgoCampo[]): Promise<boolean> {
   try {
-    await AsyncStorage.setItem(CLAVE_HALLAZGOS, JSON.stringify(hallazgos));
+    almacenamientoWeb.setItem(CLAVE_HALLAZGOS, JSON.stringify(hallazgos));
     return true;
   } catch {
     return false;
   }
 }
 
-/** Carga puntuación del juego. */
 export async function cargarPuntuacionJuego(): Promise<PuntuacionJuego> {
   try {
-    const guardado = await AsyncStorage.getItem(CLAVE_PUNTUACION_JUEGO);
+    const guardado = almacenamientoWeb.getItem(CLAVE_PUNTUACION_JUEGO);
     return guardado ? JSON.parse(guardado) : { total: 0, porNodo: {}, historial: [] };
   } catch {
     return { total: 0, porNodo: {}, historial: [] };
   }
 }
 
-/** Guarda puntuación del juego. */
 export async function guardarPuntuacionJuego(puntuacion: PuntuacionJuego): Promise<boolean> {
   try {
-    await AsyncStorage.setItem(CLAVE_PUNTUACION_JUEGO, JSON.stringify(puntuacion));
+    almacenamientoWeb.setItem(CLAVE_PUNTUACION_JUEGO, JSON.stringify(puntuacion));
     return true;
   } catch {
     return false;
   }
 }
 
-/** Fuerza limpieza total (restaurar demo). */
 export async function limpiarTodo(): Promise<void> {
-  await Promise.all([
-    CLAVE_ESTADO,
-    CLAVE_HALLAZGOS,
-    CLAVE_PUNTUACION_JUEGO,
-    CLAVE_ROL,
-  ].map((k) => AsyncStorage.removeItem(k)));
+  [CLAVE_ESTADO, CLAVE_HALLAZGOS, CLAVE_PUNTUACION_JUEGO, CLAVE_ROL].forEach((k) =>
+    almacenamientoWeb.removeItem(k)
+  );
 }
 
 /** Reductor puro: aplica una acción al estado y devuelve el nuevo estado. */
@@ -179,19 +190,13 @@ export function reducirEstado(estado: EstadoSisgesst, accion: Accion): EstadoSis
     case 'restaurarDemo': {
       return ESTADO_INICIAL;
     }
-    case 'registrarHallazgo': {
-      // Esta acción se maneja por separado en hallazgos, pero mantenemos compatibilidad
-      return estado;
-    }
-    case 'actualizarPuntuacionJuego': {
-      return estado;
-    }
+    case 'registrarHallazgo':
+    case 'actualizarPuntuacionJuego':
     default:
       return estado;
   }
 }
 
-/** Debounce simple para escrituras frecuentes (ej. sliders, formularios). */
 export function crearDebounce<T extends (...args: unknown[]) => void>(
   fn: T,
   delayMs: number = 300
