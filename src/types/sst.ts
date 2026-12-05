@@ -160,7 +160,14 @@ export interface CatalogoItem {
 }
 
 export type SeveridadPin = 'alta' | 'media' | 'baja';
-export type ZonaPlantaId = 'corte' | 'subestacion' | 'bodega';
+export type ZonaPlantaId =
+  | 'maquinaria'
+  | 'quimico'
+  | 'ensamble'
+  | 'subestacion'
+  | 'ergonomica'
+  | 'corte'
+  | 'bodega';
 
 /** Orígenes disponibles para la simulación volumétrica de peligro físico. */
 export type OrigenRadioPeligroId = 'caldera' | 'subestacion';
@@ -224,11 +231,12 @@ export type Accion =
     }
   | { tipo: 'agregarPin3d'; pin: PinInspeccion3D }
   | { tipo: 'eliminarPin3d'; pinId: string }
+  | { tipo: 'actualizarPeligroGtc45'; peligroId: string; nd: number; ne: number; nc: number }
   | { tipo: 'restaurarDemo' }
   | { tipo: 'registrarHallazgo'; hallazgo: HallazgoCampo }
   | { tipo: 'actualizarPuntuacionJuego'; puntos: number };
 
-/** Hallazgo de campo para inspección móvil. */
+/** Hallazgo de campo para inspección móvil (offline-first con metadatos GTC-45 y cola sync). */
 export interface HallazgoCampo {
   id: string;
   empresaId: string;
@@ -238,8 +246,17 @@ export interface HallazgoCampo {
   ubicacion: string;
   severidad: 'critica' | 'alta' | 'media' | 'baja';
   fecha: string;
+  actualizadoEn?: string;
   evidencia?: string;      // URI local de foto
   resuelto: boolean;
+  nd?: number;
+  ne?: number;
+  nc?: number;
+  np?: number;
+  nr?: number;
+  nivelRiesgo?: NivelRiesgoId;
+  controlSugerido?: TipoControl;
+  estadoSync?: 'pendiente' | 'exportado';
 }
 
 /** Peligro valorado con cálculos GTC-45. */

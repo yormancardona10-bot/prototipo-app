@@ -169,6 +169,13 @@ export function reducirEstado(estado: EstadoSisgesst, accion: Accion): EstadoSis
     case 'eliminarPin3d': {
       return { ...estado, pines3d: (estado.pines3d ?? []).filter((p) => p.id !== accion.pinId) };
     }
+    case 'actualizarPeligroGtc45': {
+      const idx = estado.peligros.findIndex((p) => p.id === accion.peligroId);
+      if (idx === -1) return estado;
+      const nuevos = [...estado.peligros];
+      nuevos[idx] = { ...nuevos[idx], nd: accion.nd, ne: accion.ne, nc: accion.nc };
+      return { ...estado, peligros: nuevos };
+    }
     case 'restaurarDemo': {
       return ESTADO_INICIAL;
     }

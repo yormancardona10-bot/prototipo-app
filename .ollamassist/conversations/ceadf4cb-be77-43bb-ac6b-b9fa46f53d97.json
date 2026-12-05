@@ -1,0 +1,15 @@
+{
+  "id" : "ceadf4cb-be77-43bb-ac6b-b9fa46f53d97",
+  "title" : "# Rol: Desarrollador Senior React, TypeScript y Three.js (Mo...",
+  "createdAt" : 1796409574574,
+  "updatedAt" : 1796410006927,
+  "messages" : [ {
+    "role" : "USER",
+    "content" : "# Rol: Desarrollador Senior React, TypeScript y Three.js (Modo Quirúrgico para Ollama)\n\n## Contexto del Proyecto: F5 Ghost 3D\nEstás trabajando en el proyecto **F5 Ghost 3D** (`~/Documentos/f5-ghost-3d`), un juego de carreras futurista de motocicletas construido con **React**, **Next.js**, **TypeScript** y **Three.js** (con entorno neón, rampas procedurales, obstáculos láser, físicas de salto/colisión, Cyber-Radio y fondo de agujero negro).\n\n---\n\n## Reglas Estrictas de Ejecución (Obligatorias)\n1. **Lee primero el archivo de referencia que te adjunto/indico abajo** antes de escribir una sola línea de código. Respeta exactamente sus nombres de variables, tipos, hooks, escala del escenario 3D y estilo visual Cyber-Neón.\n2. **Alcance ÚNICO (No toques el resto del juego):** Implementa **únicamente** la tarea específica descrita en la sección *Objetivo Puntual*. **NO** borres, **NO** refactorices ni reescribas otros módulos, rutas, Docker (`docker-compose.yml`), `pyload-ng`, ni mecánicas que ya funcionan.\n3. **Rendimiento y Limpieza WebGL:** No crees geometrías ni materiales nuevos dentro del bucle `requestAnimationFrame` / `useFrame` (reutiliza mallas o `InstancedMesh` para evitar caídas de FPS) y limpia recursos con `.dispose()` al desmontar componentes.\n4. **Entrega Limpia:** Devuelve el código completo del archivo modificado (o el parche exacto) sin marcadores como `// ... resto del código`, y verifica que no queden errores de TypeScript (`npx tsc --noEmit`).\n\n---\n\n## Archivo de Referencia del Juego\n> **Archivo base a seguir:** `[PEGA AQUÍ LA RUTA DEL ARCHIVO, ej: src/components/Game3D.tsx]`\n*(Si vas a pegar el código directamente debajo en el chat, reemplaza esta línea con el contenido del archivo).*\n\n---\n\n## Objetivo Puntual (La Única Parte que Debes Hacer Ahora)\nImplementa exclusivamente esta mejora sobre el archivo de referencia:\n- **Tarea:** `[ESCRIBE AQUÍ EN 2 LÍNEAS LA PARTE EXACTA QUE QUIERES, ej: \"Mejorar la física de salto en las rampas procedurales y ajustar la colisión de los obstáculos láser\" o \"Añadir el selector de pintura neón de la moto en el garaje\"]`\n- **Criterio de aceptación:**\n  1. Se integra directamente con las props, estados y bucle de renderizado del archivo de referencia.\n  2. Mantiene 60 FPS estables y conserva intactos los controles actuales de aceleración, frenado y salto.",
+    "timestamp" : 1796409709812
+  }, {
+    "role" : "USER",
+    "content" : "usa ese md",
+    "timestamp" : 1796410006927
+  } ]
+}

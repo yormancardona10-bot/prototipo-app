@@ -17,8 +17,10 @@ import type {
   EstadoSisgesst,
   Proceso,
   Actividad,
+  CategoriaPeligro,
   Control,
   NivelRiesgo,
+  TipoControl,
 } from '@/types/sst';
 import { NIVELES_RIESGO, NIVELES_DEFICIENCIA, NIVELES_EXPOSICION, NIVELES_CONSECUENCIA, ESCALA_PROBABILIDAD, FASES_PHVA, FACTOR_INDICADORES, UMBRAL_CRITICO, UMBRAL_ACEPTABLE, MESES } from '@/constants/normativa';
 
@@ -50,23 +52,217 @@ export function clasificarProbabilidad(np: number): 'bajo' | 'medio' | 'alto' | 
   return 'bajo';
 }
 
+/** Color hexadecimal táctico para cada nivel de riesgo GTC-45. */
+export function colorHexNivelRiesgo(nivelId: NivelRiesgoId): string {
+  const mapa: Record<NivelRiesgoId, string> = {
+    I: '#EF4444',
+    II: '#F97316',
+    III: '#F59E0B',
+    IV: '#22C55E',
+  };
+  return mapa[nivelId] ?? '#6B8E7A';
+}
+
+/** Clasificación oficial de aceptabilidad GTC-45 con alerta visual. */
+export function clasificarAceptabilidadGtc45(nivelId: NivelRiesgoId): {
+  etiqueta: string;
+  alertaCritica: boolean;
+  hex: string;
+  directriz: string;
+} {
+  switch (nivelId) {
+    case 'I':
+      return {
+        etiqueta: 'No aceptable (Situación crítica)',
+        alertaCritica: true,
+        hex: '#EF4444',
+        directriz: 'Suspender actividad hasta reducir el riesgo. Intervención urgente en fuente.',
+      };
+    case 'II':
+      return {
+        etiqueta: 'No aceptable o aceptable con control específico',
+        alertaCritica: true,
+        hex: '#F97316',
+        directriz: 'Corregir y adoptar medidas de control de ingeniería/administrativas de inmediato.',
+      };
+    case 'III':
+      return {
+        etiqueta: 'Mejorable',
+        alertaCritica: false,
+        hex: '#F59E0B',
+        directriz: 'Mejorar el control existente si es posible; verificar eficacia periódicamente.',
+      };
+    default:
+      return {
+        etiqueta: 'Aceptable',
+        alertaCritica: false,
+        hex: '#22C55E',
+        directriz: 'Mantener los controles actuales y conservar seguimiento preventivo.',
+      };
+  }
+}
+
 /** Nota legible del nivel de riesgo. */
 export function notaDeNivel(nivelId: NivelRiesgoId): string {
   const nivel = NIVELES_RIESGO.find((n) => n.id === nivelId);
   return nivel?.accion ?? '';
 }
 
-/** Plan de controles según nivel de riesgo (jerarquía GTC-45). */
-export function planControles(nivelId: NivelRiesgoId): Array<{ tipo: 'eliminacion' | 'ingenieria' | 'epp'; nombre: string; prioridad: 'alta' | 'refuerzo' | 'seguimiento'; medida: string }> {
-  const base = [
-    { tipo: 'eliminacion' as const, nombre: 'Eliminación', prioridad: 'alta' as const, medida: 'Suprimir el peligro o la tarea que lo genera.' },
-    { tipo: 'ingenieria' as const, nombre: 'Control de ingeniería', prioridad: 'alta' as const, medida: 'Aislar o confinar el riesgo mediante diseño, ventilación o guardas.' },
-    { tipo: 'epp' as const, nombre: 'EPP certificado', prioridad: 'refuerzo' as const, medida: 'Barrera individual: última línea de defensa y la menos eficaz.' },
+const SUGERENCIAS_POR_CATEGORIA: Partial<
+  Record<CategoriaPeligro, { ingenieria: string; administrativo: string; epp: string }>
+> = {
+  electrico: {
+    ingenieria: 'Enclavamiento LOTO, puesta a tierra certificada y barreras dieléctricas en tableros.',
+    administrativo: 'Permiso de trabajo eléctrico RETIE y señalización de arco eléctrico.',
+    epp: 'Guantes dieléctricos clase acorde a tensión, casco dieléctrico y calzado aislante.',
+  },
+  mecanico: {
+    ingenieria: 'Guardas físicas fijas/interbloqueadas y sensores fotoeléctricos de parada de emergencia.',
+    administrativo: 'Estándar seguro de operación y bloqueo de energías peligrosas antes de ajuste.',
+    epp: 'Guantes anticorte certificados, gafas de impacto ANSI Z87.1 y botas con puntera.',
+  },
+  quimico: {
+    ingenieria: 'Extracción localizada de vapores/polvos y cabinas de contención ventiladas.',
+    administrativo: 'Hojas de seguridad SGA/FDS disponibles en sitio y rotación de exposición.',
+    epp: 'Respirador con cartucho específico, gafas herméticas y guantes de nitrilo/neopreno.',
+  },
+  ergonomico: {
+    ingenieria: 'Ayudas mecánicas de izaje/transporte y estaciones regulables en altura.',
+    administrativo: 'Pausas activas dirigidas, higiene postural y límite de carga manual.',
+    epp: 'Calzado antifatiga y guantes de agarre ergonómico antivibración.',
+  },
+  fisico: {
+    ingenieria: 'Encapsulamiento acústico de fuente, aislamiento térmico o iluminación LED antideslumbrante.',
+    administrativo: 'Dosimetrías periódicas y rotación de turnos en áreas de alta exposición.',
+    epp: 'Protección auditiva anatómica/copa NRR certificado o pantallas faciales.',
+  },
+  locativo: {
+    ingenieria: 'Pisos antideslizantes, barandas certificadas y demarcación fotoluminiscente.',
+    administrativo: 'Programa 5S de orden y aseo e inspecciones planeadas de pasillos.',
+    epp: 'Casco con barbuquejo y calzado con suela antideslizante.',
+  },
+};
+
+export interface MedidaControlJerarquia {
+  tipo: TipoControl;
+  orden: number;
+  nombre: string;
+  prioridad: 'inmediata' | 'alta' | 'refuerzo' | 'seguimiento';
+  eficaciaPct: number;
+  medida: string;
+  recomendado: boolean;
+}
+
+/** Plan completo de los 5 niveles de la jerarquía GTC-45 con contextualización por peligro. */
+export function planControles(
+  nivelId: NivelRiesgoId,
+  categoria?: CategoriaPeligro
+): MedidaControlJerarquia[] {
+  const ctx = categoria ? SUGERENCIAS_POR_CATEGORIA[categoria] : undefined;
+  const todos: MedidaControlJerarquia[] = [
+    {
+      tipo: 'eliminacion',
+      orden: 1,
+      nombre: '1. Eliminación',
+      prioridad: 'inmediata',
+      eficaciaPct: 90,
+      medida: 'Rediseñar o automatizar el proceso para suprimir por completo la fuente del peligro.',
+      recomendado: nivelId === 'I' || nivelId === 'II',
+    },
+    {
+      tipo: 'sustitucion',
+      orden: 2,
+      nombre: '2. Sustitución',
+      prioridad: 'alta',
+      eficaciaPct: 72,
+      medida: 'Reemplazar sustancia, equipo o energía peligrosa por una alternativa de menor criticidad.',
+      recomendado: nivelId === 'I' || nivelId === 'II',
+    },
+    {
+      tipo: 'ingenieria',
+      orden: 3,
+      nombre: '3. Control de ingeniería',
+      prioridad: 'alta',
+      eficaciaPct: 55,
+      medida:
+        ctx?.ingenieria ??
+        'Aislar o confinar el peligro en la fuente/medio con guardas, enclavamientos o ventilación.',
+      recomendado: nivelId !== 'IV',
+    },
+    {
+      tipo: 'administrativo',
+      orden: 4,
+      nombre: '4. Controles administrativos',
+      prioridad: 'refuerzo',
+      eficaciaPct: 32,
+      medida:
+        ctx?.administrativo ??
+        'Procedimientos seguros (ATS/ARO), señalización táctica, capacitación y rotación de exposición.',
+      recomendado: true,
+    },
+    {
+      tipo: 'epp',
+      orden: 5,
+      nombre: '5. EPP certificado',
+      prioridad: 'seguimiento',
+      eficaciaPct: 18,
+      medida:
+        ctx?.epp ??
+        'Equipos de protección personal certificados como barrera complementaria sobre el trabajador.',
+      recomendado: true,
+    },
   ];
-  if (nivelId === 'I') return base;
-  if (nivelId === 'II') return base;
-  if (nivelId === 'III') return base.slice(1);
-  return base.slice(2);
+
+  if (nivelId === 'I' || nivelId === 'II') return todos;
+  if (nivelId === 'III') return todos.slice(2);
+  return todos.slice(3);
+}
+
+/** Simulador What-If de riesgo residual al aplicar un control de la jerarquía GTC-45. */
+export function simularMitigacionGtc45(
+  nd: number,
+  ne: number,
+  nc: number,
+  control: TipoControl | null
+): {
+  base: ReturnType<typeof calcularRiesgo>;
+  residual: ReturnType<typeof calcularRiesgo>;
+  reduccionPct: number;
+} {
+  const base = calcularRiesgo(nd, ne, nc);
+  if (!control) {
+    return { base, residual: base, reduccionPct: 0 };
+  }
+
+  let ndRes = nd;
+  let neRes = ne;
+  let ncRes = nc;
+
+  switch (control) {
+    case 'eliminacion':
+      ndRes = 0;
+      neRes = 1;
+      break;
+    case 'sustitucion':
+      ndRes = nd >= 6 ? 2 : 0;
+      ncRes = nc >= 60 ? 25 : Math.min(nc, 10);
+      break;
+    case 'ingenieria':
+      ndRes = nd >= 10 ? 2 : nd >= 6 ? 2 : 0;
+      break;
+    case 'administrativo':
+      neRes = Math.max(1, ne - 1);
+      break;
+    case 'epp':
+      ncRes = nc === 100 ? 60 : nc === 60 ? 25 : nc;
+      break;
+  }
+
+  const residual = calcularRiesgo(ndRes, neRes, ncRes);
+  const reduccionPct =
+    base.nr <= 0 ? 0 : Math.max(0, Math.round(((base.nr - residual.nr) / base.nr) * 100));
+
+  return { base, residual, reduccionPct };
 }
 
 /** Resumen de requisitos por empresa. */
@@ -143,12 +339,48 @@ export function calcularPuntajePhva(
   };
 }
 
-/** Semáforo según puntaje PHVA. */
-export function clasificarSemaforo(puntaje: number | null): { id: 'aceptable' | 'moderado' | 'critico' | 'no-evaluable'; etiqueta: string; descripcion: string; color: string } {
-  if (puntaje === null) return { id: 'no-evaluable', etiqueta: 'No evaluable', descripcion: 'No hay estándares aplicables', color: 'info' };
-  if (puntaje >= UMBRAL_ACEPTABLE) return { id: 'aceptable', etiqueta: 'Aceptable', descripcion: `Cumple estándares mínimos (${puntaje}%)`, color: 'seguro' };
-  if (puntaje >= UMBRAL_CRITICO) return { id: 'moderado', etiqueta: 'Moderado', descripcion: `Requiere mejoras (${puntaje}%)`, color: 'aviso' };
-  return { id: 'critico', etiqueta: 'Crítico', descripcion: `No cumple mínimos (${puntaje}%)`, color: 'critico' };
+/** Semáforo según puntaje PHVA (incluye color hexadecimal nativo para React Native). */
+export function clasificarSemaforo(puntaje: number | null): {
+  id: 'aceptable' | 'moderado' | 'critico' | 'no-evaluable';
+  etiqueta: string;
+  descripcion: string;
+  color: string;
+  hex: string;
+} {
+  if (puntaje === null) {
+    return {
+      id: 'no-evaluable',
+      etiqueta: 'No evaluable',
+      descripcion: 'No hay estándares aplicables',
+      color: '#38BDF8',
+      hex: '#38BDF8',
+    };
+  }
+  if (puntaje >= UMBRAL_ACEPTABLE) {
+    return {
+      id: 'aceptable',
+      etiqueta: 'Aceptable',
+      descripcion: `Cumple estándares mínimos (${puntaje}%)`,
+      color: '#22C55E',
+      hex: '#22C55E',
+    };
+  }
+  if (puntaje >= UMBRAL_CRITICO) {
+    return {
+      id: 'moderado',
+      etiqueta: 'Moderadamente aceptable',
+      descripcion: `Plan de mejoramiento requerido (${puntaje}%)`,
+      color: '#F59E0B',
+      hex: '#F59E0B',
+    };
+  }
+  return {
+    id: 'critico',
+    etiqueta: 'Crítico',
+    descripcion: `Plan de acción inmediato ante ARL (${puntaje}%)`,
+    color: '#EF4444',
+    hex: '#EF4444',
+  };
 }
 
 /** Cuenta riesgos por nivel (I, II, III, IV) a partir de peligros valorados. */

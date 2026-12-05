@@ -6,6 +6,7 @@ import { View, Text, TouchableOpacity, StyleSheet, Modal, Image, ActivityIndicat
 import { useColorScheme } from 'nativewind';
 import { Smartphone, Download, X, CheckCircle2, AlertCircle, ExternalLink } from 'lucide-react-native';
 import { useState, useEffect } from 'react';
+import * as Linking from 'expo-linking';
 
 interface QRDescargaProps {
   /** URL directa del .apk (ej. GitHub Releases) */
@@ -68,9 +69,10 @@ export function QRDescarga({
   };
 
   const handleOpenExternal = () => {
-    // En RN Web usa window.open, en nativo usa Linking
-    if (typeof window !== 'undefined') {
+    if (typeof window !== 'undefined' && window.open) {
       window.open(apkUrl, '_blank');
+    } else {
+      Linking.openURL(apkUrl).catch(() => {});
     }
   };
 

@@ -1,6 +1,6 @@
 import { Tabs } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { LayoutDashboard, Search, Heart, Gamepad2 } from 'lucide-react-native';
+import { Gamepad2, Heart, LayoutDashboard, Search } from 'lucide-react-native';
 import { TabBarIcon } from '@/components/ui/TabBarIcon';
 
 export default function TabsLayout() {
@@ -10,48 +10,54 @@ export default function TabsLayout() {
       <Tabs
         screenOptions={{
           headerShown: false,
-          tabBarActiveTintColor: '#22C55E',
-          tabBarInactiveTintColor: '#88B59A',
+          tabBarActiveTintColor: '#A3E635',
+          tabBarInactiveTintColor: '#7A9687',
+          tabBarLabelStyle: {
+            fontSize: 10.5,
+            fontWeight: '800',
+            letterSpacing: 0.2,
+          },
           tabBarStyle: {
-            backgroundColor: '#050B07',
+            backgroundColor: '#040A06',
             borderTopWidth: 1,
-            borderTopColor: '#1E3A2A',
+            borderTopColor: 'rgba(163, 230, 53, 0.22)',
+            paddingTop: 4,
           },
         }}
       >
         <Tabs.Screen
-          name="index"
+          name="panel"
           options={{
-            title: 'Centro de Control',
+            title: 'Mando',
             tabBarIcon: ({ focused, color, size }) => (
-              <TabBarIcon Icon={LayoutDashboard} focused={focused} color={color as string} size={size} />
+              <TabBarIcon Icon={LayoutDashboard} focused={focused} color={color} size={size} />
             ),
           }}
         />
         <Tabs.Screen
           name="inspeccion"
           options={{
-            title: 'Inspección GTC-45',
+            title: 'Campo',
             tabBarIcon: ({ focused, color, size }) => (
-              <TabBarIcon Icon={Search} focused={focused} color={color as string} size={size} />
+              <TabBarIcon Icon={Search} focused={focused} color={color} size={size} />
             ),
           }}
         />
         <Tabs.Screen
           name="bienestar"
           options={{
-            title: 'Bienestar Laboral',
+            title: 'Bienestar',
             tabBarIcon: ({ focused, color, size }) => (
-              <TabBarIcon Icon={Heart} focused={focused} color={color as string} size={size} />
+              <TabBarIcon Icon={Heart} focused={focused} color={color} size={size} />
             ),
           }}
         />
         <Tabs.Screen
           name="juego"
           options={{
-            title: 'Neutralizador',
+            title: 'F5 Ghost',
             tabBarIcon: ({ focused, color, size }) => (
-              <TabBarIcon Icon={Gamepad2} focused={focused} color={color as string} size={size} />
+              <TabBarIcon Icon={Gamepad2} focused={focused} color={color} size={size} />
             ),
           }}
         />

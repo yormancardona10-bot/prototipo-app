@@ -285,7 +285,7 @@ export const NODOS_OPERATIVOS: readonly {
   {
     id: 'panel',
     codigo: 'N-01',
-    nombre: 'Panel de Mando',
+    nombre: 'Panel de mando',
     icono: 'LayoutDashboard',
     descripcion: 'Indicadores, alertas y estado del SG-SST.',
     rutaWeb: '/app',
@@ -303,7 +303,7 @@ export const NODOS_OPERATIVOS: readonly {
   {
     id: 'procesos',
     codigo: 'N-03',
-    nombre: 'Procesos y Matriz Legal',
+    nombre: 'Procesos y matriz legal',
     icono: 'Network',
     descripcion: 'Cascada proceso, actividad y tarea con requisitos legales.',
     rutaWeb: '/app/procesos',
@@ -330,7 +330,7 @@ export const NODOS_OPERATIVOS: readonly {
   {
     id: 'cronograma',
     codigo: 'N-06',
-    nombre: 'Cronograma Anual',
+    nombre: 'Cronograma anual',
     icono: 'CalendarRange',
     descripcion: 'Matriz de doce meses con borrador y guardado.',
     rutaWeb: '/app/cronograma',
@@ -348,7 +348,7 @@ export const NODOS_OPERATIVOS: readonly {
   {
     id: 'catalogos',
     codigo: 'N-08',
-    nombre: 'Catálogos Maestros',
+    nombre: 'Catálogos maestros',
     icono: 'Database',
     descripcion: 'Datos maestros con integridad referencial.',
     rutaWeb: '/app/catalogos',

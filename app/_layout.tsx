@@ -1,40 +1,49 @@
 import { Slot } from 'expo-router';
-import { Providers } from '@/providers/Providers';
-import { useSstStore } from '@/stores/useSstStore';
 import { useEffect } from 'react';
 import * as SplashScreen from 'expo-splash-screen';
+import { Providers } from '@/providers/Providers';
+import { useSstStore } from '@/stores/useSstStore';
+import { cargarHallazgos, cargarPuntuacionJuego } from '@/storage/sstStorage';
+import { ErrorBoundaryRuta, ErrorBoundaryTactico } from '@/components/ui/ErrorBoundaryTactico';
 
 SplashScreen.preventAutoHideAsync();
 
+/** expo-router usa esta exportación para aislar fallas de cualquier ruta hija. */
+export { ErrorBoundaryRuta as ErrorBoundary };
+
 export default function RootLayout() {
-  const setHydrated = useSstStore((s: any) => s.setHydrated);
-  const _hydrated = useSstStore((s: any) => s._hydrated);
+  const hidratado = useSstStore((s) => s._hydrated);
 
   useEffect(() => {
     SplashScreen.hideAsync();
   }, []);
 
   useEffect(() => {
-    // Inicializar store con datos persistidos
-    const init = async () => {
-      const { useSstStore } = await import('@/stores/useSstStore');
-      const { cargarHallazgos, cargarPuntuacionJuego } = await import('@/storage/sstStorage');
-      const [hallazgos, puntuacion] = await Promise.all([
-        cargarHallazgos(),
-        cargarPuntuacionJuego(),
-      ]);
-      useSstStore.setState({ hallazgos, puntuacionJuego: puntuacion, _hydrated: true });
+    let activo = true;
+    const iniciar = async () => {
+      try {
+        const [hallazgos, puntuacion] = await Promise.all([cargarHallazgos(), cargarPuntuacionJuego()]);
+        if (activo) useSstStore.setState({ hallazgos, puntuacionJuego: puntuacion, _hydrated: true });
+      } catch {
+        // Si el almacenamiento falla, la app arranca con la semilla demo en memoria.
+        if (activo) useSstStore.setState({ _hydrated: true });
+      }
     };
-    init();
+    void iniciar();
+    return () => {
+      activo = false;
+    };
   }, []);
 
-  if (!_hydrated) {
+  if (!hidratado) {
     return null;
   }
 
   return (
-    <Providers>
-      <Slot />
-    </Providers>
+    <ErrorBoundaryTactico>
+      <Providers>
+        <Slot />
+      </Providers>
+    </ErrorBoundaryTactico>
   );
 }
